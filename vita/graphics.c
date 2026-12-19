@@ -29,11 +29,19 @@
 #include <zlib.h>
 
 struct batch { unsigned texture,country,count; GLuint buffer;
+#ifdef __vita__
+    float *face_light;
+#endif
 #ifdef CC_OPEN_TERRAIN_SHADER
     struct cc_open_land land;
 #endif
 };
 static struct batch *batches;
+#ifdef __vita__
+static float *land_color_scratch;
+static unsigned land_color_capacity;
+static int land_cpu_light=1;
+#endif
 static GLuint *materials,canvas,widget,title;
 static int texture_id,texture_revision;
 struct cached_texture {
@@ -167,6 +175,17 @@ int cc_world_load(const char *path){
             // Country mesh winding differs across the exported batches. Orient each face toward the camera.
             float *lit=malloc(b->count*8*sizeof(float));
             if(!lit){free(vertices);goto fail;}
+#ifdef __vita__
+            if(land_cpu_light){
+                b->face_light=malloc((b->count/3)*sizeof(*b->face_light));
+                if(!b->face_light)land_cpu_light=0;
+                if(land_cpu_light && b->count>land_color_capacity){
+                    float *scratch=realloc(land_color_scratch,(size_t)b->count*4*sizeof(float));
+                    if(scratch){land_color_scratch=scratch;land_color_capacity=b->count;}
+                    else land_cpu_light=0;
+                }
+            }
+#endif
             for(unsigned j=0;j<b->count;j+=3){
                 const float *a=vertices+5*j,*v=a+5,*c=v+5;
                 float dx=v[0]-a[0],dy=v[1]-a[1],dz=(v[2]-a[2])*2.5f;
@@ -178,6 +197,9 @@ int cc_world_load(const char *path){
                     float *dest=lit+8*(j+k);memcpy(dest,a+5*k,20);
                     dest[5]=nx*factor;dest[6]=ny*factor;dest[7]=len>.00001f?nz*factor:-1.f;
                 }
+#ifdef __vita__
+                if(land_cpu_light)b->face_light[j/3]=cc_land_lambert(lit+8*j+5);
+#endif
             }
             glBufferData(GL_ARRAY_BUFFER,b->count*32,lit,GL_STATIC_DRAW);
 #ifdef CC_OPEN_TERRAIN_SHADER
@@ -210,9 +232,22 @@ int cc_world_load(const char *path){
     load_vehicles();
     cc_load_marks(CC_MEDIA "/marks.rgba");
     batch_count=nbatch;
+#ifdef __vita__
+    if(!land_cpu_light){
+        for(unsigned i=2;i<nbatch;i++){free(batches[i].face_light);batches[i].face_light=NULL;}
+        free(land_color_scratch);land_color_scratch=NULL;land_color_capacity=0;
+    }
+    cc_status(land_cpu_light?"Terrain: CPU lighting with cached land":"Terrain: CPU lighting unavailable; using stock draw");
+#endif
     return 1;
 fail:
+#ifdef __vita__
+    free(land_color_scratch);land_color_scratch=NULL;land_color_capacity=0;
+#endif
     if(batches)for(unsigned i=0;i<nbatch;i++){
+#ifdef __vita__
+        free(batches[i].face_light);
+#endif
         glDeleteBuffers(1,&batches[i].buffer);
 #ifdef CC_OPEN_TERRAIN_SHADER
         cc_open_land_free(&batches[i].land);
@@ -552,9 +587,17 @@ static void draw_terrain(const uint32_t *colors,int selected,int sea,const float
     glScissor(0,0,960,544);
     glDisable(GL_BLEND);
     if(!sea){
+#ifdef __vita__
+        if(land_cpu_light){
+            glDisable(GL_LIGHTING);glDisable(GL_LIGHT0);glDisable(GL_COLOR_MATERIAL);
+            glEnableClientState(GL_COLOR_ARRAY);
+        }else
+#endif
+        {
         glLightModelfv(GL_LIGHT_MODEL_AMBIENT,cc_land_ambient);glLightfv(GL_LIGHT0,GL_POSITION,cc_land_sun);
         glLightfv(GL_LIGHT0,GL_DIFFUSE,cc_land_diffuse);glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
         glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);glEnableClientState(GL_NORMAL_ARRAY);
+        }
     }
     for(unsigned i=sea?0:2;i<(sea?2:batch_count);i++){
         struct batch *b=batches+i;
@@ -580,7 +623,24 @@ static void draw_terrain(const uint32_t *colors,int selected,int sea,const float
         glBindBuffer(GL_ARRAY_BUFFER,b->buffer);
         glVertexPointer(3,GL_FLOAT,sea?20:32,NULL);
         glTexCoordPointer(2,GL_FLOAT,sea?20:32,(void*)(3*sizeof(float)));
-        if(!sea)glNormalPointer(GL_FLOAT,32,(void*)(5*sizeof(float)));
+        if(!sea){
+#ifdef __vita__
+            if(land_cpu_light){
+                // The Vita fixed-function lighting can emit a bad first
+                // terrain frame; retaining that FBO then preserves it.
+                // Keep the FBO and the original texture/normal inputs, but
+                // upload prelit vertex colors only on a dirty terrain draw.
+                for(unsigned j=0;j<b->count;j+=3){
+                    float *out=land_color_scratch+4*j;
+                    cc_land_prelight(out,b->face_light[j/3],tint);
+                    memcpy(out+4,out,4*sizeof(float));memcpy(out+8,out,4*sizeof(float));
+                }
+                glBindBuffer(GL_ARRAY_BUFFER,0);
+                glColorPointer(4,GL_FLOAT,0,land_color_scratch);
+            }else
+#endif
+            glNormalPointer(GL_FLOAT,32,(void*)(5*sizeof(float)));
+        }
         cc_profile_draw();glDrawArrays(GL_TRIANGLES,0,b->count);
         if(i==0 && sky_tex && show_clouds){
             glEnable(GL_BLEND);glBindTexture(GL_TEXTURE_2D,sky_tex);glColor4ub(220,237,245,114);
@@ -591,6 +651,9 @@ static void draw_terrain(const uint32_t *colors,int selected,int sea,const float
         }
     }
     if(!sea){
+#ifdef __vita__
+        if(land_cpu_light)glDisableClientState(GL_COLOR_ARRAY);
+#endif
         glDisableClientState(GL_NORMAL_ARRAY);glDisable(GL_LIGHTING);glDisable(GL_LIGHT0);glDisable(GL_COLOR_MATERIAL);
         if(overlay)draw_country_overlay(colors);
     }

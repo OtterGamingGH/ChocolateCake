@@ -38,3 +38,20 @@ and is not explained by this overlay behavior.
   the first red bubble, and saved/restored day 3. The captured
   low-prevalence map retained its terrain colors. This is separate
   from validation on Vita.
+
+## Vita terrain flash
+
+The short Saudi Arabia recording from the same game code captured a
+red terrain frame even in direct mode and with explicit fixed-function
+material colors. A cached red frame could persist. The Vita release
+path computes the land vertex light from the existing geometry normals
+and light constants before submitting the original textures. It keeps
+the terrain cache and leaves the sea, menu renderers, and outbreak
+effects on their previous paths.
+
+In the matched continuous Vita3K probe, the CPU-lit variant did not
+show the reproducible red terrain frame before the first bubble.
+The same route still collected the real bubble and saved and restored
+day 10. Normal terrain through the new path is somewhat brighter in
+the checked crops, so this is not a claim of exact lighting parity,
+console FPS, or physical Vita validation.
