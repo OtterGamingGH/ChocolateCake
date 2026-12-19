@@ -129,3 +129,25 @@ only. Source for this binary is pinned at
   zero decoded video frames. Do not equate the two failures, or report
   the intro as fixed. Full-screen red on bubble pop and infection/DNA
   parity on the reported physical route also remain open.
+
+## RC4 campaign gameplay
+
+The normal RC4 VPK SHA-256 is
+`11adeba3f7d59df46e9737af210399b09d67c3eee99be5b9282efd800a7d17b1`.
+The matching 937 data is unchanged. The binary source pin is
+[`a98f771`](https://github.com/OtterGamingGH/ChocolateCake/commit/a98f7710b07575845006fadac25d8da6e701c0c1).
+[Campaign tests](tests/CAMPAIGN-PLAYTEST.md) cover the Shadow Plague
+and Necroa fixes, plus the separate Linux playthrough outcomes.
+
+The standard RC4 binary booted to the title in stock Vita3K. An
+input-only replay of the same game code started two fresh Normal
+Bacteria campaigns, clicked the first infection bubble, and saved and
+restored day 11 in Algeria and day 10 in Saudi Arabia. Later map
+captures show 166 and 19 infected respectively; the earlier saves
+contain 1 and 2. These checks do not claim physical-Vita parity or
+changes to the original simulation rules.
+
+The Saudi Arabia replay showed terrain turning red even before the
+infection bubble was clicked, while the actual infection count remained
+low. Land rendering recovered later in that replay. The visual bug,
+startup flicker, and the physical intro remain open.
