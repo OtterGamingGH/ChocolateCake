@@ -40,6 +40,10 @@ static void draw_spread_dots(const int16_t *markers,int count,const uint32_t *co
         unsigned country=(px>>13)|((py>>12)<<3);
         if(x>=920 || y>=365 || country>=112)continue;
         unsigned tint=code&15u, tile=(code>>8)&1u;
+        // The original has a separate dead texture only in multiplayer
+        // or Cure. These stamps cover neither; Classic still grades its
+        // living texture and terrain tint. The route stamp uses tint 15.
+        if(tint==14u && tile)continue;
         uint32_t rgba=colors[240+tint];
         if(country){
             uint32_t light=colors[128+country], mixed=0;

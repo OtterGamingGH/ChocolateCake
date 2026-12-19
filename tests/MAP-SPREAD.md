@@ -41,9 +41,10 @@ grew. The original effect starts at the outbreak or arrival location and
 adds nearby deposits through land-constrained walks. The port now retains
 an independent, bounded wave history, uses the original distribution
 radius and branching behavior, and seeds infected transport at its
-actual airport or seaport. It separates live and dead waves, with a
-fourfold dead-deposit cost, and applies the original Classic living
-layer’s opacity and dead-color grading. Pausing stops visual growth.
+actual airport or seaport. It applies the original Classic living layer's
+opacity and dead-color grading without separately drawing the death
+texture, which the original uses only in multiplayer or Cure. Route
+stamps are independent. Pausing stops visual growth.
 None of this consumes the simulation's random stream or changes gameplay.
 
 Run the standalone deterministic fixture with Mono:
