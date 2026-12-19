@@ -1,0 +1,162 @@
+--- a/src/backend/typed_ir.cpp
++++ b/src/backend/typed_ir.cpp
+@@ -1991,6 +1991,76 @@
+             shape = shape && stores==4 && position.type()==TypedType::F32x4 && color.type()==TypedType::F32x4 &&
+                 texcoord.type()==TypedType::F32x2 && point_value.type()==TypedType::F32 &&
+                 std::all_of(program.labels().begin(),program.labels().end(),[&](uint32_t at) { return at<=first_store; });
++            // The one-texture colored FFP path has an exact UV constructor
++            // float4(uv.x, uv.y, 0, 1). The pair-width VMOVs used by generic
++            // composition cannot install its upper lanes. Emit the already
++            // supported XY texcoord transform instead, only for this shape.
++            if (shape && program.labels().empty() && vertex_attributes.size()==3 &&
++                vertex_matrices.size()==2 && matrices3.empty() && vertex_uniforms.size()==1 &&
++                vertex_attributes[0].components==4 && vertex_attributes[1].components==2 &&
++                vertex_attributes[2].components==4 && vertex_matrices[0].resource_index==0 &&
++                vertex_matrices[1].resource_index==16 && vertex_uniforms[0]->type==TypedType::F32 &&
++                vertex_uniforms[0]->index==32 && point_value.bits==vertex_uniforms[0]->value.bits) {
++                const auto *pos_op=definition(position);
++                const auto *uv_xy=definition(texcoord);
++                const auto *uv_op=uv_xy && uv_xy->opcode()==TypedOpcode::FloatSwizzle &&
++                    uv_xy->subop()==static_cast<uint8_t>(TypedFloatSwizzleOp::XY) ? definition(uv_xy->src0) : nullptr;
++                const auto *uv_arg=uv_op && uv_op->opcode()==TypedOpcode::TransformPosition ?
++                    definition(uv_op->src0) : nullptr;
++                auto is_attr=[&](TypedValue value,uint32_t index) {
++                    const auto it=attribute_for_value.find(value.id());
++                    return value.kind()==TypedValueKind::Value && it!=attribute_for_value.end() && it->second==index;
++                };
++                auto is_matrix=[&](const TypedInstruction *op,uint32_t index) {
++                    const auto it=matrix_for_resource.find(op->aux);
++                    return it!=matrix_for_resource.end() && it->second==index;
++                };
++                auto is_f32_literal=[&](TypedValue value,uint32_t bits) {
++                    return value.kind()==TypedValueKind::Literal && value.type()==TypedType::F32 &&
++                        value.id()<program.literals().size() && program.literals()[value.id()]==bits;
++                };
++                if (pos_op && pos_op->opcode()==TypedOpcode::TransformPosition &&
++                    is_attr(pos_op->src0,0) && is_matrix(pos_op,0) && is_attr(color,2) &&
++                    uv_arg && uv_arg->opcode()==TypedOpcode::FloatCompose &&
++                    uv_arg->aux<program.float4_composites().size() && is_matrix(uv_op,1)) {
++                    const auto &parts=program.float4_composites()[uv_arg->aux];
++                    const auto *u=definition(parts[0]), *v=definition(parts[1]);
++                    if (u && v && u->opcode()==TypedOpcode::FloatExtract && v->opcode()==TypedOpcode::FloatExtract &&
++                        u->subop()==0 && v->subop()==1 && is_attr(u->src0,1) && is_attr(v->src0,1) &&
++                        is_f32_literal(parts[2],0) && is_f32_literal(parts[3],0x3f800000u)) {
++                        MachineProgram primary;
++                        const auto psize=primary.make_value<MachineType::F32>();
++                        if (!primary.emit<MachineOpcode::Phase>() ||
++                            !primary.emit<MachineOpcode::TransformMat4>(0,
++                                primary.physical(machine_vertex_output(0),MachineType::F32),
++                                primary.physical(machine_primary(0),MachineType::F32),
++                                primary.physical(machine_secondary(0),MachineType::F32)) ||
++                            !primary.emit_config<MachineOpcode::Move>(static_cast<uint8_t>(usse::DataType::F32),
++                                machine_move_config(3,4,1),
++                                primary.physical(machine_vertex_output(2),MachineType::F32),
++                                primary.physical(machine_primary(4),MachineType::F32)) ||
++                            !primary.emit<MachineOpcode::TransformTexcoordMat4XY>(0,
++                                primary.physical(machine_vertex_output(4),MachineType::F32),
++                                primary.physical(machine_primary(2),MachineType::F32),
++                                primary.physical(machine_secondary(8),MachineType::F32)) ||
++                            !primary.emit_config<MachineOpcode::Vector>(static_cast<uint8_t>(usse::VectorOp::Max),
++                                machine_vector_config(1),psize,
++                                primary.physical(machine_secondary(16),MachineType::F32,0),
++                                primary.physical(machine_special(2),MachineType::F32,0)) ||
++                            !primary.emit_config<MachineOpcode::Vector>(static_cast<uint8_t>(usse::VectorOp::Min),
++                                machine_vector_config(1),primary.physical(machine_vertex_output(5),MachineType::F32),
++                                psize,primary.physical(machine_secondary(17),MachineType::F32,0)) ||
++                            !primary.emit<MachineOpcode::Emit>()) {
++                            out.error="failed to lower single-texture colored FFP vertex";
++                            return false;
++                        }
++                        return compile_vertex_color_texcoord_point_machine(primary,vertex_attributes,
++                            {{shader.resource_name(*vertex_uniforms[0]),1,32}},vertex_matrices,{},
++                            {{0,0x43ff8000u}},0,0,out);
++                    }
++                }
++            }
++
+             if (shape) {
+                 uint32_t uniform_words=0;
+                 for (const auto &resource:resources) {
+--- a/src/spirv/spirv_cross_adapter.cpp
++++ b/src/spirv/spirv_cross_adapter.cpp
+@@ -258,8 +258,10 @@
+         std::unordered_map<uint32_t, UniformMember> access_chain_members;
+         std::unordered_map<uint32_t, SamplerArrayInfo> sampler_arrays;
+         std::unordered_map<uint32_t, backend::TypedValue> sampler_access_chains;
++        std::unordered_map<uint32_t, uint32_t> singleton_sampler_loads;
+         std::unordered_map<uint32_t, ExtractInfo> input_access_chains;
+         std::unordered_map<uint32_t, uint16_t> matrix_values;
++        std::unordered_map<uint32_t, uint16_t> singleton_matrix_loads;
+         std::unordered_map<uint32_t, std::array<uint16_t,2>> matrix_products;
+         std::unordered_map<uint32_t, ExtractInfo> extracts;
+         std::unordered_map<uint32_t, RgbInsertChain> rgb_insert_chains;
+@@ -808,11 +810,28 @@
+                     values[args[1]]=it->second;
+                 } else if (auto it=function_array_one_accesses.find(args[2]);it!=function_array_one_accesses.end()) {
+                     values[args[1]]=it->second;
++                } else if (auto it=sampler_arrays.find(args[2]);
++                           it!=sampler_arrays.end() && it->second.count==1) {
++                    const auto &type=compiler.get_type(args[0]);
++                    if (type.basetype!=spirv_cross::SPIRType::SampledImage || type.array.size()!=1 ||
++                        !type.array_size_literal[0] || type.array[0]!=1 ||
++                        type.image.dim!=spv::Dim2D || type.image.arrayed || type.image.ms ||
++                        type.image.depth) {
++                        error="loaded sampler array is outside the singleton sampler2D subset";
++                        return false;
++                    }
++                    // Glslang legacy Cg lowering loads the whole singleton
++                    // array then performs CompositeExtract, not AccessChain.
++                    singleton_sampler_loads[args[1]]=args[2];
+                 } else if (auto it=sampler_access_chains.find(args[2]); it!=sampler_access_chains.end()) {
+                     values[args[1]]=it->second;
+                 } else if (auto it = access_chain_members.find(args[2]); it != access_chain_members.end()) {
+-                    if (it->second.matrix) matrix_values[args[1]] = it->second.resource;
+-                    else values[args[1]] = it->second.value;
++                    const auto &member=it->second;
++                    if (member.matrix_array && member.matrix_resources.size()==1 &&
++                        f32_mat4_array_count(compiler.get_type(args[0]))==1)
++                        singleton_matrix_loads[args[1]]=member.matrix_resources[0];
++                    else if (member.matrix) matrix_values[args[1]]=member.resource;
++                    else values[args[1]]=member.value;
+                 } else if (auto it=input_access_chains.find(args[2]); it!=input_access_chains.end()) {
+                     if (typed_type(compiler.get_type(args[0]))!=backend::TypedType::F32 ||
+                         it->second.component>=backend::typed_component_count(it->second.source.type())) {
+@@ -831,6 +850,38 @@
+                     return false;
+                 }
+             } else if (op == spv::OpCompositeExtract && count == 5) {
++                if (const auto load=singleton_sampler_loads.find(args[2]);load!=singleton_sampler_loads.end()) {
++                    const auto &type=compiler.get_type(args[0]);
++                    if (args[3]!=0 || type.basetype!=spirv_cross::SPIRType::SampledImage || !type.array.empty()) {
++                        error="invalid singleton sampler array extraction";
++                        return false;
++                    }
++                    auto &info=sampler_arrays.at(load->second);
++                    auto &value=info.values[0];
++                    if (value.kind()==backend::TypedValueKind::None) {
++                        value=program.sampler(info.binding);
++                        if (value.kind()==backend::TypedValueKind::None) {
++                            error="failed to create Typed singleton sampler-array element";
++                            return false;
++                        }
++                        uint16_t resource_id=0;
++                        if (!add_resource(backend::TypedResourceKind::Sampler2D,value,backend::TypedType::Sampler2D,
++                                          info.name,info.binding,backend::TypedSemantic::None,0,resource_id))
++                            return false;
++                    }
++                    values[args[1]]=value;
++                    offset+=count;
++                    continue;
++                }
++                if (const auto load=singleton_matrix_loads.find(args[2]);load!=singleton_matrix_loads.end()) {
++                    if (args[3]!=0 || !is_f32_mat4(compiler.get_type(args[0]))) {
++                        error="invalid singleton mat4 array extraction";
++                        return false;
++                    }
++                    matrix_values[args[1]]=load->second;
++                    offset+=count;
++                    continue;
++                }
+                 auto source = values.find(args[2]);
+                 if (source == values.end()) { error = "Typed IR adapter could not resolve composite extract source"; return false; }
+                 extracts[args[1]] = {source->second, args[3]};

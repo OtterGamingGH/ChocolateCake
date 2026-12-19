@@ -1,5 +1,7 @@
 # Clean compiler: single-texture modulate with interpolated vertex tint
 
+For the full unmodified vertex/fragment pair, see [PAIR.md](PAIR.md).
+
 Backend patch base: open compiler `26da8ebc44717147d002c60d4a80cd6604aace7f`.
 Apply `compiler-ngui-tint.patch` to that compiler checkout and build its
 Linux CLI with glslang, SPIRV-Tools and SPIRV-Cross. The dependency
