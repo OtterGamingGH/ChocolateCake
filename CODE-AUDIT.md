@@ -153,6 +153,19 @@ The resource and scene generators use Python `assert` statements to check expect
 
 **Validation:** malformed/truncated Unity metadata fixtures and normal extraction from the exact pinned game baseline.
 
+### AUD-012 — The translated plugin uses a fixed emulated stack without visible bounds instrumentation
+
+**Priority:** Medium  
+**Files:** `plugin/wrappers.py:22`, `plugin/abi.h:1–7`, `plugin/machine.h:7–9`, `plugin/lift.py:64–72`
+
+The generated ARM wrappers allocate a 4 KiB byte array for the translated x86-64 guest stack and initialize the emulated stack pointer near its upper end. The ABI helper advances the emulated RSP for returns, while the generic address helper maps known image addresses and otherwise returns the supplied address as a host pointer. The translator checks that static RAM varnodes fall inside its expected image region, but the inspected path does not visibly enforce lower/upper bounds for guest stack accesses or record stack high-water usage.
+
+**Impact:** if the fixed translated plugin ever uses more stack than the wrapper reserves, guest stack operations could write outside the local stack array and corrupt the host process. This is a bounded-input/runtime-hardening question for a fixed known plugin image, not evidence that the current game build actually exceeds the stack allocation.
+
+**Recommendation:** establish the maximum stack depth for every translated entry point and callback path from the exact pinned plugin. Add debug-only stack canaries or guarded bounds checks around the emulated stack, verify the x86-64 callback stack alignment/argument layout, and fail with a clear diagnostic instead of allowing an out-of-range access. Keep any instrumentation out of release performance paths unless required.
+
+**Validation:** exercise every exported entry point and callback with the pinned plugin, collect stack high-water marks, test a deliberately overflowing synthetic translated function, and run host sanitizers where possible.
+
 ## 3. Areas reviewed in the later passes
 
 ### Native startup, audio and graphics
@@ -208,6 +221,7 @@ The audit is complete only when:
 | 6 | Native startup, audio, graphics, archive/package tools and scenario installer | Targeted static review completed; no new confirmed functional defect asserted in these sampled paths. |
 | 7 | TextStore index/payload and Unity resource/scene generators | Added AUD-010 and AUD-011 for explicit input validation and synthetic test coverage. |
 | 8 | Upstream license and branch freshness | Confirmed no project-wide license is specified upstream; documentation branch is two commits behind current upstream main. |
+| 9 | Plugin translation, guest ABI wrappers and emulated stack | Recorded AUD-012 as a stack-boundary verification target; no current overflow was demonstrated. |
 
 ## 7. Validation status
 
