@@ -39,6 +39,8 @@ include("${CMAKE_CURRENT_LIST_DIR}/check_unix_paths.cmake")
 cc_require_vita_unix_paths("${system_io_source}")
 set_property(SOURCE "${system_io_source}"
     APPEND PROPERTY COMPILE_DEFINITIONS CC_DN2CPP_VITA_UNIX_PATHS=1)
+include("${CMAKE_CURRENT_LIST_DIR}/check_campaign_roots.cmake")
+cc_require_campaign_roots("${GENERATED}/generated.h")
 radical_dn2cpp_generated(cake_generated "${GENERATED}")
 set(common "$ENV{VITASDK}/share/gcc-arm-vita-eabi/samples/common")
 file(STRINGS "${GENERATED}/generated.h" declaration REGEX "^int32_t Player_Main_m[0-9]+\\(" LIMIT_COUNT 1)

@@ -110,7 +110,16 @@ On Vita, also apply [Unix CoreLib mount paths](tools/patches/dn2cpp-vita-unix-pa
 before compiling `vita/aot`. The app-scoped build definition is intentionally
 off for other Radical Vita targets. The runtime keeps slash-prefixed mount
 paths intact for managed Unix code and converts them only when doing native
-Vita I/O. Vita AOT configuration checks that the selected checkout actually
+Vita I/O. Always regenerate the entire private AOT stage (including
+its XML metadata anchor and full preservation list) from the current
+tools when changing the managed player. A partial earlier stage can
+produce a normal title and then fail before the first campaign.
+The Vita build now checks that the generated declarations include the
+string-valued XML array attribute constructor and required save/event
+symbols. This is a prerequisite check, not a substitute for actually
+starting a campaign and saving/reloading.
+
+Vita AOT configuration checks that the selected checkout actually
 contains this patch; the build flag alone is insufficient and otherwise a
 successfully linked launcher can fail to open game content at startup.
 

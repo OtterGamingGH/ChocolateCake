@@ -1,7 +1,15 @@
 # ChocolateCake 0.1 RC1
 
-RC1 is the existing **Menu Hotspots** AOT candidate, not a new binary or a
-stable public release. The 01.25 application metadata and data format do
+**Campaign blocked.** Menu Hotspots is the pinned **0.1 RC1 test
+baseline**, not the play-ready candidate. The same managed ARM code
+in a private Vita3K input fixture reached Classic's start, then failed
+to load event XML because the string overload of
+`XmlArrayAttribute` was missing from an older AOT preservation list.
+A title boot does not detect this. The combined fix must pass a new
+campaign/save/reload gate before it replaces this baseline.
+
+RC1 uses the existing **Menu Hotspots** AOT binary, not a new binary or
+a stable public release. The 01.25 application metadata and data format do
 not change during this RC. The source pin is
 [`1bf86e5`](https://github.com/OtterGamingGH/ChocolateCake/commit/1bf86e5cbe8f7078efa0f9143b1a217a3a03429d).
 Keep this baseline immutable so later candidates can be compared on the
