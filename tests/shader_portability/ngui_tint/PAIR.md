@@ -39,4 +39,21 @@ versus 13 with the unchanged compatibility compiler, and all 13 previous
 outputs remain byte-identical. Compilation alone does not establish parity
 for other variants. The three remaining compile failures are the extended
 three-texture and two-texture-color vertices and the precompiled blit vertex.
-No Vita3K runtime integration, game UI parity, or physical hardware claim.
+
+## Vita3K runtime fixture
+
+The separate fixture registers and links those exact GXP files through normal
+vitaGL APIs. It checks all three attributes, both matrices, point size and
+sampler, then draws a synthetic textured quad with interpolated tint and
+straight-alpha blending. The Vita3K fixture completed a buffer swap without
+GL errors and exited zero. It does not read back pixels, exercise the game,
+or replace the game's shader-module check.
+
+```sh
+CC_OPEN_NGUI_TEST=1 bash tests/open_launch_shader/build-vita.sh \
+  /path/to/toolchain exact /new/tint-fixture
+CC_OPEN_NGUI_TEST=1 bash tests/open_launch_shader/replay-vita3k.sh \
+  /path/to/Vita3K-AppDir /new/tint-fixture/draw.vpk /new/tint-replay
+```
+
+In-game UI parity and physical hardware are not verified.

@@ -10,7 +10,10 @@ export HOME="$base" XDG_DATA_HOME="$base/data" XDG_CONFIG_HOME="$base/config" XD
 root="$XDG_DATA_HOME/Vita3K/Vita3K"
 id=CCOPN0001
 expected=${CC_LAUNCH_TEST_EXPECT:-CC_OPEN_LAUNCH_CACHE_PASS}
-if [[ ${CC_OPEN_RGBA_TEST:-0} == 1 ]]; then
+if [[ ${CC_OPEN_NGUI_TEST:-0} == 1 ]]; then
+    id=CCOPN0003
+    expected=CC_OPEN_NGUI_RUNTIME_PASS
+elif [[ ${CC_OPEN_RGBA_TEST:-0} == 1 ]]; then
     id=CCOPN0002
     expected=CC_OPEN_RGBA_ROUTES_PASS
 fi
@@ -38,6 +41,10 @@ invoke(){
     grep -Fq 'The app exited with code 0' "$base/$label-emulator.log"
     if grep -Ei 'Unhandled SIG|Unhandled access' "$base/$label-emulator.log"; then return 1;fi
 }
+if [[ $id == CCOPN0003 ]]; then
+    invoke tint
+    exit 0
+fi
 invoke cold
 [[ $(grep -c 'compiled and cached' "$base/cold.log") == 2 ]]
 invoke warm
