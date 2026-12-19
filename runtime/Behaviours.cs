@@ -13,6 +13,7 @@ namespace ChocolateCake {
             internal readonly Node Owner;
             internal bool Enabled=true, Active;
             bool awake, awakening, started, destroyed;
+            int lastTick=-1;
             readonly Action[] callbacks=new Action[Names.Length];
 
             internal BehaviourState(MonoBehaviour component,Node owner) {
@@ -55,8 +56,9 @@ namespace ChocolateCake {
 
             internal bool HasTickCallbacks {get{return callbacks[2]!=null || callbacks[3]!=null;}}
 
-            internal void Tick() {
-                if(!Active)return;
+            internal void Tick(int frame) {
+                if(!Active||lastTick==frame)return;
+                lastTick=frame;
                 if(!started) {
                     started=true;
                     callbacks[2]?.Invoke();
@@ -180,13 +182,19 @@ namespace ChocolateCake {
             foreach(int child in node.Children) TransformChanged(nodes[child],invalidate);
         }
 
+        // Some live widgets advance between rendered frames. A later full
+        // UI tick in the same frame must not advance that widget again.
+        internal void TickUiBehaviour(MonoBehaviour component) {
+            managedBehaviours[component.GetInstanceID()].Tick(Time.frameCount);
+        }
         int uiFrame=-1;
         public void TickUi() {
-            if(Time.frameCount==uiFrame)return;
-            uiFrame=Time.frameCount;
+            int frame=Time.frameCount;
+            if(frame==uiFrame)return;
+            uiFrame=frame;
             TickRoutines();
             int count=tickLifecycle.Count;
-            for(int i=0;i<count;i++)tickLifecycle[i].Tick();
+            for(int i=0;i<count;i++)tickLifecycle[i].Tick(frame);
         }
 
         void UnscheduleBehaviour(BehaviourState entry) {

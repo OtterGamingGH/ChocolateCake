@@ -214,6 +214,10 @@ sealed partial class CampaignView : IDisposable {
             Controls.Select(controls,ESteamControllerActionSet.Menu);
             Platform.Status("Campaign ended. Day "+session.World.DiseaseTurn+", victory "+session.World.gameWon+".");
         }
+        // Original NewsItemObject integrates only this poll's game delta.
+        // Advance it even when the map is not due to render or its layer
+        // can be reused. History/other overlays keep their pause behavior.
+        if(screen==Screen.Map && !Alert)hud.AdvanceTicker(session);
         Present();
         return true;
     }

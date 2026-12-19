@@ -193,6 +193,7 @@ namespace ChocolateCake {
             public UILabel Ticker;
             public NewsFeed Feed;
             public NewsItemObject NewsItem;
+            public bool LiveTicker;
             public Vector3 Clip;
             public Instance Context;
             public CHUDContextSubScreen Controller;
@@ -261,6 +262,10 @@ namespace ChocolateCake {
             int[] checks=cure?new[]{127150,105365,105370,105280}:new[]{93510,93511,93512,97498};
             for(int i=0;i<checks.Length;i++){
                 var icon=h.Clock.Widgets[checks[i]];
+                // The prefab stores the selected graphic at zero alpha and
+                // depends on a tween. Our immediate toggle switches enabled
+                // state instead, so the active graphic needs visible alpha.
+                icon.alpha=1f;
                 var toggle=AttachOnly(new UIToggle(),icon.transform.parent.gameObject);
                 toggle.activeSprite=icon;toggle.instantTween=true;
                 Wire(s,"speed"+i+"Toggle",toggle);
@@ -350,6 +355,7 @@ namespace ChocolateCake {
             }
             renderer.Ticker=h.Ticker;
             h.NewsItem.StopNewsItem();
+            h.LiveTicker=false;
             Wire(h.Screen,"mlNews",new List<IGame.NewsItem>());
             h.LastDay=h.LastPoints=h.LastSpeed=-1;
             h.Screen.SetStartDate(new DateTime(game.World.startDate));
@@ -401,25 +407,38 @@ namespace ChocolateCake {
             h.Slider.value=1f-zoom;
             h.Slider.ForceUpdate();
             ShowFeed(h,game,newsOffset);
-            if(!game.Started||!string.IsNullOrEmpty(headline)){
+            h.LiveTicker=game.Started&&string.IsNullOrEmpty(headline);
+            if(!h.LiveTicker){
                 if(h.NewsItem.IsDisplaying)h.NewsItem.StopNewsItem();
                 h.Ticker.gameObject.SetActive(true);
                 h.Ticker.overflowMethod=UILabel.Overflow.ClampContent;
                 h.Ticker.width=565;h.Ticker.height=34;
                 h.Ticker.transform.localPosition=new Vector3(-580,0,0);
                 h.Ticker.text=headline;h.News.Refresh(h.Ticker);
-            }else if(!h.NewsItem.IsDisplaying){
-                h.Ticker.gameObject.SetActive(false);
-                h.Ticker.overflowMethod=UILabel.Overflow.ResizeFreely;
-                if(game.PendingNews.Count>0){
-                    Wire(h.Screen,"mlNews",game.PendingNews);
-                    h.Screen.BufferNews();
-                    game.PendingNews.Clear();
+            }else{
+                if(!h.NewsItem.IsDisplaying){
+                    h.Ticker.gameObject.SetActive(false);
+                    h.Ticker.overflowMethod=UILabel.Overflow.ResizeFreely;
                 }
-            }else if(game.PendingNews.Count>0){
-                var queue=(List<IGame.NewsItem>)typeof(CHUDScreen).GetField("mlNews",Fields).GetValue(h.Screen);
-                queue.AddRange(game.PendingNews);game.PendingNews.Clear();
+                BufferTickerNews(h,game);
             }
+        }
+        static void BufferTickerNews(HudView h,ClassicSession game) {
+            if(game.PendingNews.Count>0){
+                // The original BufferNews may replace this list to discard
+                // expired entries; never retain it or alias PendingNews.
+                var queue=(List<IGame.NewsItem>)typeof(CHUDScreen).GetField("mlNews",Fields).GetValue(h.Screen);
+                queue.AddRange(game.PendingNews);
+                game.PendingNews.Clear();
+            }
+            if(!h.NewsItem.IsDisplaying)h.Screen.BufferNews();
+        }
+        public void AdvanceTicker(ClassicSession game){
+            var h=activeHud;
+            if(h==null||!showMap||!h.LiveTicker||!mapRoot.activeInHierarchy||
+               !ReferenceEquals(h.Disease,game.Disease))return;
+            BufferTickerNews(h,game);
+            if(h.NewsItem.IsDisplaying)scene.TickUiBehaviour(h.NewsItem);
         }
         // Render just the moving text over the retained map panels.
         public void PresentTicker(){

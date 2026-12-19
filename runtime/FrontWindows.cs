@@ -21,6 +21,9 @@ namespace ChocolateCake {
         static void HideIds(Instance v,params int[] ids){
             foreach(var id in ids){GameObject go;if(v.Objects.TryGetValue(id,out go))go.SetActive(false);}
         }
+        internal static bool ModePreviewAnimates(int index){
+            return index==0 || index>=3 && index<=6;
+        }
         public void PreviewMode(int index,string heading,string body){
             var id=index==1?Front.DailyPreview:index==2?Front.CurePreview:Front.ModePreview;
             var v=PanelView(id);

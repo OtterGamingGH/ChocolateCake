@@ -93,3 +93,14 @@ each complete 60-poll window in the alternating input replay). Both
 native Vita profiler/graphics objects cross-compiled. This verifies
 counter semantics and target compilation, not a physical performance
 measurement or a replacement for the pinned RC1 executable.
+
+## RC2 campaign repair
+
+RC2 replaced the blocked Menu Hotspots tester. Its normal VPK SHA-256
+is `17af0da06b6ad32963b9f8111e39c8a091597205843fea4e316ab4a709a5f40d`.
+The matching 937 data ZIP above is unchanged. The full XML/save
+preservation stage was regenerated; the RC2 VPK booted normally in
+Vita3K. A separate input fixture with the same managed and native
+game code warmed the picker, launched Classic, infected Algeria,
+saved on day 9, quit, and restored day 9. This does not close
+physical-device, audio, or other reported HUD and progression issues.

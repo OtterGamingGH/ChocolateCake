@@ -110,7 +110,7 @@ namespace ChocolateCake {
         internal int AnimationCount {get;private set;}
         internal string ModeTitle {get{return descriptionTitle.text;}}
         internal string ModeText {get{return descriptionBody.text;}}
-        internal bool Animating {get{return page==1 && row==0;}}
+        internal bool Animating {get{return page==1 && GameHud.ModePreviewAnimates(row);}}
         internal static bool UsesRows(int page) {return page==0 || page==1;}
 
         internal void Select(int next,int focusRow) {
