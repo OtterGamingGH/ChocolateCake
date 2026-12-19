@@ -30,23 +30,33 @@ to protect another image. Any suggested format is an offline recommendation:
 Vita layout, alignment, mips, sampling, upload, memory usage and rendered
 parity still need target checks before a format can be enabled in-game.
 
-## Original-source inventory
+## Original and cooked inventories
 
 ```sh
-python3 tools/caketex_sources.py /path/to/PlagueIncEvolved_Data > original-textures-local.json
-python3 tests/test_caketex_sources.py
+python3 tools/caketex_sources.py /path/to/PlagueIncEvolved_Data \
+  --stage /path/to/BuildStage > texture-audit-local.json
+python3 tools/caketex_stage.py /path/to/BuildStage > cooked-textures-local.json
+python3 -m unittest discover -s tests -p 'test_caketex*.py'
 ```
 
-This optional read-only UnityPy audit records serialized sizes, color-space
-and alpha-optional flags, mip counts, filtering/wrap settings, streamed
-sizes, and observed Sprite/Material links. It doesn't decode or export
-pixels: an alpha-optional flag isn't an opacity result, and a material
-reference isn't a proof of runtime usage. Unknown semantic roles always
-keep the source. It scans the top-level Unity asset serializations and
-`level0`; custom NGUI atlases still need dedicated linkage.
+The optional UnityPy audit reads top-level serialized textures (including cube,
+array and render-target types), size, raw color-space and alpha flags, mips,
+sampler/wrap fields, streamed bytes, and observed Sprite/Material/Font links.
+For the pinned source only, it also resolves the seven NGUI UIArchive atlases
+with their original region counts. It does not decode original pixels, infer
+runtime opacity, or make unresolved materials, masks, fonts or IDs eligible for
+lossy conversion. Unknown roles keep the source. It doesn't inspect external
+mods or runtime-created textures.
 
-The matching local install returned 697 Texture2D records, 343 mipmapped.
-All 103 Sprite texture links resolved within the scan; 369 of 413 material
-texture links resolved. The 44 other links remain explicit, not guessed
-or marked safe for compression. No SpriteAtlas objects were serialized
-in this scan. This doesn't rule out custom atlas packing.
+The matching local install returned 711 records: 697 Texture2D (343 with more
+than one mip), 3 cubemaps and 11 render targets; no arrays in this revision.
+All 103 Sprite references and 369 of 413 observed Material texture references
+resolved. The seven checked NGUI atlases contained 3,388 original regions.
+
+The stage-only verifier has no UnityPy dependency. It checks lengths, dimensions,
+pixel byte hashes, atlas rectangle bounds, and lossless policy of 30 known
+standalone and embedded image layouts (62,169,016 pixel bytes in the matching
+local build). Reconciliation distinguishes observed source IDs from repacked
+atlas groups; it does not assert pixel identity for transformed art. Unparsed
+containers and non-pixel trailers remain explicit limits. Neither command
+changes staged files, enables a new encoding, or tests native GPU sampling.

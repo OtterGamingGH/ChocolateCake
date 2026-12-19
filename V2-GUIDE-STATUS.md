@@ -48,10 +48,10 @@ one entry; results from the asset/codec follow-up are called out explicitly.
 
 | Row | Work item | Status / implementation evidence and missing gate |
 |---|---|---|
-| 4 | Texture inventory | **Partial.** [Source inventory](tools/caketex_sources.py) covers 697 original records and raw sampling/mip metadata, including 103 resolved Sprite texture links. 44 unresolved material references, semantic classification, custom NGUI atlas mapping, and actual alpha-bearing pixels remain unknown. |
+| 4 | Texture inventory | **Partial.** [Source inventory](tools/caketex_sources.py) covers 711 original serialized textures and targets, 103 resolved Sprite links, and seven pinned NGUI atlases. [Cooked verifier](tools/caketex_stage.py) validates 30 layouts; 44 unresolved material links, some cooked containers, unverified semantics, and actual alpha-bearing pixels remain open. |
 | 5 | Encode candidates | **Partial.** RGBA8888/RGBA4444/BC3 have [offline tests](tests/test_caketex.py); PVRTC and native tiled/mipped layout unverified. |
 | 6 | Quality scores | **Partial.** [Composited alpha, edge and seam tests](CAKECODEC.md); representative assets only, no full decision/manual override review. |
-| 7 | Protect data textures | **Implemented for covered UI and ID assets.** [Policy fixture](tests/test_cakecodec.py) rejects lossy substitutions; [CakeArchive](CAKEARCHIVE.md) restores exact ZIP bytes. Not an exhaustive classification of Unity masks/fonts. |
+| 7 | Protect data textures | **Implemented for covered UI and ID assets.** [Policy fixture](tests/test_cakecodec.py) rejects lossy substitutions; [CakeArchive](CAKEARCHIVE.md) restores exact ZIP bytes. [Source role inventory](tools/caketex_sources.py) conservatively protects observed font/atlas/possible mask roles, not an exhaustive runtime classification. |
 | 8 | GPU-native packing | **Open.** No verified native mip/swizzle pipeline or direct uploads of all chosen candidates. Lossless transfer XZ/GZIP does not reduce GPU residency. |
 | 9 | Format choice | **Partial.** [Offline policy](CAKETEX.md) retains source when thresholds fail; no visual acceptance at Vita zoom extremes. |
 | 10 | Runtime cache | **Partial.** [Widget texture cache](vita/graphics.c) is bounded; no general content-addressed cross-asset deduplication/ref counts, asynchronous uploads, or hardware memory/load result. |

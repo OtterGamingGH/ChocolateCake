@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
-from caketex_sources import inventory,ptr_key,texture_row
+from caketex_sources import inventory,pinned_ngui_atlases,ptr_key,reconcile,texture_row
 
 
 class TextureMetadataTests(unittest.TestCase):
@@ -28,6 +28,41 @@ class TextureMetadataTests(unittest.TestCase):
         self.assertIsNone(ptr_key(None))
         self.assertIsNone(ptr_key({"asset_file":None,"path_id":12}))
         self.assertEqual(ptr_key({"asset_file":"local.assets","path_id":12}),("local.assets",12))
+
+    def test_non_2d_and_render_target_fields_do_not_fake_alpha_or_mips(self):
+        node=SimpleNamespace(m_Name="sample",m_Width=256,m_Height=128,m_Depth=3,
+                             m_Format=35708,m_SRGB=True,m_ColorFormat=4)
+        cube=texture_row("local.assets",1,node,"Cubemap")
+        self.assertEqual(cube["cubemap_faces"],6)
+        self.assertIsNone(cube["mip_count"])
+        array=texture_row("local.assets",2,node,"Texture2DArray")
+        self.assertEqual(array["depth_or_slices"],3)
+        self.assertEqual(array["graphics_format"],35708)
+        rt=texture_row("local.assets",3,node,"RenderTexture")
+        self.assertEqual(rt["render_target_color_format"],4)
+        self.assertIs(rt["render_target_srgb_flag"],True)
+        self.assertEqual(rt["policy"],"keep_source")
+
+    def test_unknown_atlas_layout_is_not_read(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder=Path(work)
+            (folder/"sharedassets0.assets").write_bytes(b"synthetic-not-pinned")
+            rows, note=pinned_ngui_atlases(folder,None,None)
+            self.assertEqual(rows,[])
+            self.assertIn("hash differs",note)
+
+    def test_reconciler_distinguishes_group_and_exact_source_id(self):
+        key={"asset_file":"sharedassets0.assets","path_id":917}
+        original={"textures":[key],"ngui_atlases":[{"texture":key}]}
+        stage={"assets":[
+            {"name":"map/sky.rgba","source_relationship":{"file":key["asset_file"],"path_id":917}},
+            {"name":"sce_sys/frontend/controllers.bin/page-0","source_relationship":"repacked"},
+            {"name":"countries.id","source_relationship":None}]}
+        sky,page,ids=reconcile(original,stage)["assets"]
+        self.assertEqual(sky["source_status"],"source-id-observed")
+        self.assertEqual(page["source_status"],"repacked-atlas-group-not-page-equivalence")
+        self.assertEqual(page["source_group"],[key])
+        self.assertEqual(ids["source_status"],"no-exact-source-mapping-asserted")
 
     def test_missing_input_does_not_report_empty_success(self):
         with tempfile.TemporaryDirectory() as work:
