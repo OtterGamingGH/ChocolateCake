@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import hashlib, subprocess, argparse, os, struct, sys, zlib
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
-from vita_package import VITA_FILES, OPEN_CODEC, OPEN_CODEC_NOTICES, SPREAD_DOTS, WORLD_PORTRAIT, validate_spread_dots
+from vita_package import VITA_FILES, OPEN_CODEC, OPEN_CODEC_NOTICES, SPREAD_DOTS, WORLD_PORTRAIT, FILE_ROWS, validate_spread_dots, validate_file_rows
 
 def check(ok,what):
     if not ok: raise RuntimeError(what)
@@ -51,6 +51,10 @@ def verify(vpk,data):
         if SPREAD_DOTS in z.namelist():
             validate_spread_dots(z.read(SPREAD_DOTS))
             expected.append(SPREAD_DOTS)
+        if FILE_ROWS in z.namelist():
+            check(z.getinfo(FILE_ROWS).file_size<=2200000,'File slots companion too large')
+            validate_file_rows(z.read(FILE_ROWS))
+            expected.append(FILE_ROWS)
         check(sorted(z.namelist())==sorted(expected),'VPK contents')
         image=b''.join(segments(z.read('eboot.bin')))
         for x in [b'app0:/sce_sys/',b'app0:/lib',b'app0:/etc',b'app0:/Managed']:

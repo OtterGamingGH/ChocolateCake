@@ -6,6 +6,7 @@ using System.Text;
 // Alternate files so an interrupted write leaves the previous campaign readable.
 sealed class CampaignSave {
     public long Generation;
+    public DateTime SavedAt; // Local presentation only; not part of the save payload.
     public Disease.EDiseaseType Type;
     public uint Difficulty;
     public int Selected,Speed;
@@ -43,7 +44,12 @@ sealed class CampaignSave {
                         }
                         if(saved.Generation<0 || (saved.Generation&1)!=i || saved.Difficulty>3 ||
                            saved.Speed<0 || saved.Speed>3 || saved.State.Length==0)continue;
-                        if(best==null || saved.Generation>best.Generation)best=saved;
+                        if(best==null || saved.Generation>best.Generation){
+                            best=saved;
+                            try{saved.SavedAt=File.GetLastWriteTime(path);}
+                            catch(IOException){}
+                            catch(UnauthorizedAccessException){}
+                        }
                     }
                 }
             }catch(IOException){continue;}

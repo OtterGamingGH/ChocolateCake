@@ -87,16 +87,19 @@ namespace ChocolateCake {
             return bytes;
         }
         static Vector3 Vec(BinaryReader r){return new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());}
-        UIAtlas ReadSheet(BinaryReader r,bool pma=false){
+        UIAtlas ReadSheet(BinaryReader r,bool pma=false,int maxSprites=int.MaxValue){
             int w=r.ReadInt32(),h=r.ReadInt32();
             if(w!=1024||h<1||h>2048)throw new InvalidDataException("NGUI atlas dimensions");
+            var pixels=r.ReadBytes(w*h*4);
+            if(pixels.Length!=w*h*4)throw new EndOfStreamException();
             var sheet=new UIAtlas();
             scene.AttachComponent(sheet,scene.NewId(),root.GetInstanceID());
-            sheet.spriteMaterial=scene.UiMaterial(w,h,r.ReadBytes(w*h*4),pma?"Unlit/Premultiplied Colored":"Unlit/Transparent Colored");
+            sheet.spriteMaterial=scene.UiMaterial(w,h,pixels,pma?"Unlit/Premultiplied Colored":"Unlit/Transparent Colored");
             // UIAtlas assumes straight alpha on its first material assignment.
             // Re-evaluate the shader like deserialization of an existing atlas.
             if(pma)Wire(sheet,"mPMA",-1);
             int total=r.ReadInt32();
+            if(total<0||total>maxSprites)throw new InvalidDataException("NGUI sprite count");
             for(int j=0;j<total;j++)sheet.spriteList.Add(new UISpriteData{
                 name=Encoding.UTF8.GetString(Bytes(r)),x=r.ReadInt32(),y=r.ReadInt32(),
                 width=r.ReadInt32(),height=r.ReadInt32(),borderLeft=r.ReadInt32(),borderRight=r.ReadInt32(),
@@ -104,8 +107,10 @@ namespace ChocolateCake {
                 paddingRight=r.ReadInt32(),paddingTop=r.ReadInt32(),paddingBottom=r.ReadInt32()});
             return sheet;
         }
-        void ReadNodes(BinaryReader r,Tree t,bool isMap){
-            t.Nodes=new Record[r.ReadInt32()];
+        void ReadNodes(BinaryReader r,Tree t,bool isMap,int maxNodes=int.MaxValue){
+            int count=r.ReadInt32();
+            if(count<0||count>maxNodes)throw new InvalidDataException("NGUI node count");
+            t.Nodes=new Record[count];
             for(int i=0;i<t.Nodes.Length;i++){
                 var n=t.Nodes[i]=new Record{Id=r.ReadInt32(),Parent=r.ReadInt32(),Active=r.ReadBoolean(),
                     Name=Encoding.UTF8.GetString(Bytes(r)),Position=Vec(r),Scale=Vec(r),
@@ -196,7 +201,7 @@ namespace ChocolateCake {
                     var sprite=new UISprite();scene.AddBehaviour(go,sprite);
                     int pos=80;
                     string name=Str(raw,ref pos);
-                    sprite.atlas=key>=MapKey?mapSheet:key>=24 && windows.GetSprite(name)!=null?windows:key>=15 && extras.GetSprite(name)!=null?extras:sheet;
+                    sprite.atlas=key>=MapKey?mapSheet:key>=FileRowKey && fileAtlas.GetSprite(name)!=null?fileAtlas:key>=24 && windows.GetSprite(name)!=null?windows:key>=15 && extras.GetSprite(name)!=null?extras:sheet;
                     sprite.spriteName=name;
                     sprite.fillCenter=raw[pos]!=0;
                     sprite.type=(UISprite.Type)Int(raw,pos+4);

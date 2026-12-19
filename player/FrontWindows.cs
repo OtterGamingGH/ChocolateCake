@@ -12,6 +12,7 @@ sealed partial class Menu {
         hud.Present();
     }
     void DrawFiles(){
+        if(hud.OriginalFileWindow(pausedMenu,page==Page.Save,mode,row,fileEntries))return;
         hud.FileWindow(pausedMenu,page==Page.Save,BlueOptions);
         for(int i=0;i<3;i++){
             int y=134+i*94;
@@ -100,6 +101,11 @@ sealed partial class Menu {
             if(x>690&&y>=428)return Activate();
             if(x<666)hit=hud.MissionHit(missions,x,y);break;
         case Page.Save:case Page.Load:
+            if(hud.OriginalFileHit(pausedMenu,page==Page.Save,mode,x,y,out hit)){
+                if(hit==3){Back();return true;}
+                if(hit==4)return Activate();
+                break;
+            }
             if(y>=441&&y<=492){if(x<326)Back();else if(x>642)Activate();return true;}
             if(x>=168&&x<503&&y>=112&&y<394)hit=(y-112)/94;break;
         case Page.Scenarios:case Page.Speed:

@@ -35,4 +35,7 @@ for media in spread-dots.bin world-portrait.rgba; do
         install -D -m 0644 "$stage/sce_sys/media/$media" "$out/media/$media"
     fi
 done
+if [[ -f "$stage/sce_sys/frontend/file-rows.bin" ]]; then
+    install -D -m 0644 "$stage/sce_sys/frontend/file-rows.bin" "$out/frontend/file-rows.bin"
+fi
 echo "Extract the matching Vita data ZIP under $out/ before running ./run.sh"

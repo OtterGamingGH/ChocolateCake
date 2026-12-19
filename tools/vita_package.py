@@ -14,6 +14,7 @@ VITA_FILES=('eboot.bin','sce_sys/param.sfo','sce_sys/icon0.png','sce_sys/pic0.pn
 OPEN_CODEC = 'modules/open_intro_codec.suprx'
 OPEN_CODEC_NOTICES = ('LICENSE-FFmpeg-LGPL-2.1.txt','NOTICE-FFmpeg.txt')
 WORLD_PORTRAIT = 'media/world-portrait.rgba'
+FILE_ROWS = 'frontend/file-rows.bin'
 SPREAD_DOTS = 'media/spread-dots.bin'
 SPREAD_DOTS_HEAD = struct.Struct('<4s3f256f')
 SPREAD_DOTS_PALETTES = SPREAD_DOTS_HEAD.size + 128*64*4
@@ -32,6 +33,18 @@ def validate_spread_dots(raw):
         if not any(ratios) or max(ratios) > 1000:
             raise ValueError('Invalid spread sprite palette weights')
 
+def validate_file_rows(raw):
+    # Five controller records precede the fixed-width local atlas.
+    head = 4+5*(2+8+4+1)*4
+    if not head+8 < len(raw) <= 2200000 or raw[:4]!=b'CFS1':
+        raise ValueError('Invalid file-slot companion')
+    width,height=struct.unpack_from('<2I',raw,head)
+    if width != 1024 or height not in (1,2,4,8,16,32,64,128,256,512):
+        raise ValueError('Invalid file-slot atlas dimensions')
+    count_pos=head+8+width*height*4
+    if count_pos+4 >= len(raw) or not 1 <= struct.unpack_from('<I',raw,count_pos)[0] <= 16:
+        raise ValueError('Invalid file-slot atlas payload')
+
 def optional_launch_media(stage):
     # This file is regenerated from the player's own game by the patcher.
     # App-local placement keeps old external pack fingerprints compatible.
@@ -47,6 +60,12 @@ def optional_launch_media(stage):
         if portrait.is_symlink() or not portrait.is_file() or portrait.stat().st_size != 80*80*4:
             raise ValueError('Invalid staged World portrait')
         media[WORLD_PORTRAIT]=portrait
+    rows=stage/'sce_sys'/FILE_ROWS
+    if rows.exists() or rows.is_symlink():
+        if rows.is_symlink() or not rows.is_file() or rows.stat().st_size>2200000:
+            raise ValueError('Invalid staged file-slot companion')
+        validate_file_rows(rows.read_bytes())
+        media[FILE_ROWS]=rows
     return media
 
 def launcher_entries(stage):
@@ -91,7 +110,7 @@ def content(stage):
         for f in sorted(folder.rglob('*')):
             if not f.is_file():continue
             key=f.relative_to(stage/'sce_sys').as_posix()
-            if key in (SPREAD_DOTS,WORLD_PORTRAIT):continue
+            if key in (SPREAD_DOTS,WORLD_PORTRAIT,FILE_ROWS):continue
             if key=='frontend/prefabs.bin':f=compact/'sce_sys'/key
             add('Content/'+key,f)
     for group in ('Managed','lib','etc'):tree(stage/group,'Runtime/'+group)

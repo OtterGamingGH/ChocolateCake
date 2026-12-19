@@ -64,9 +64,18 @@ sealed partial class Menu {
     bool pausedMenu,replaceSave;
     int saveSlot;
     CampaignSave[] saves;
+    ISaves.SaveMetaData[] fileEntries;
+    static int SavePercent(double fraction){return double.IsNaN(fraction)?0:(int)Math.Max(0,Math.Min(100,fraction*100));}
     string SlotFolder(int i){return i==0?root:Path.Combine(root,"save-"+(i+1));}
     string[] SaveRows(){
         saves=Enumerable.Range(0,3).Select(i=>CampaignSave.Latest(SlotFolder(i))).ToArray();
+        fileEntries=saves.Select((s,i)=>s==null?null:new ISaves.SaveMetaData{
+            valid=true,saveSlot=i+1,gameTurn=s.Day,difficulty=(int)s.Difficulty,
+            infectedPercent=SavePercent(s.Population>0?(double)s.Infected/s.Population:0),
+            deadPercent=SavePercent(s.Population>0?(double)s.Dead/s.Population:0),
+            curePercent=SavePercent(s.Research),diseaseName=s.Name??"",date=s.SavedAt,
+            diseaseType=s.Type,scenario=s.Scenario??"",gameType=s.Mode,diseaseTypeGui=""
+        }).ToArray();
         return saves.Select((s,i)=>(i+1)+"    "+(s==null?"Empty":string.IsNullOrEmpty(s.Name)?s.Type.ToString():s.Name)).ToArray();
     }
     string SaveDetail(int i){

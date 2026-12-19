@@ -17,6 +17,9 @@ def sprite_bytes(magic=b'CCD2', scale=1, ratio=3):
         bytes(12) + struct.pack('<3I',ratio,0,0) + bytes(8))*6
 
 
+def file_rows_bytes(magic=b'CFS1', width=1024, height=2, count=1):
+    return magic + bytes(5*15*4) + struct.pack('<2I',width,height) + bytes(1024*2*4) + struct.pack('<I',count) + b'fixture'
+
 class SpreadPackaging(TestCase):
     def setUp(self):
         self.temp = TemporaryDirectory()
@@ -39,6 +42,20 @@ class SpreadPackaging(TestCase):
                 package.optional_launch_media(self.stage)
         self.asset.unlink()
         self.asset.symlink_to(self.asset.with_name('missing.bin'))
+        with self.assertRaises(ValueError):
+            package.optional_launch_media(self.stage)
+
+    def test_invalid_file_row_companions_are_rejected(self):
+        rows=self.stage/'sce_sys'/package.FILE_ROWS
+        rows.parent.mkdir()
+        for malformed in (file_rows_bytes()[:303], file_rows_bytes(b'NOPE'),
+                          file_rows_bytes(width=512), file_rows_bytes(height=3),
+                          file_rows_bytes(count=0), file_rows_bytes(count=17)):
+            rows.write_bytes(malformed)
+            with self.assertRaises(ValueError):
+                package.optional_launch_media(self.stage)
+        rows.unlink()
+        rows.symlink_to(rows.with_name('missing.bin'))
         with self.assertRaises(ValueError):
             package.optional_launch_media(self.stage)
 
@@ -70,6 +87,8 @@ class SpreadPackaging(TestCase):
         self.asset.write_bytes(sprite_bytes())
         portrait=self.stage/'sce_sys'/package.WORLD_PORTRAIT
         portrait.write_bytes(bytes(80*80*4))
+        rows=self.stage/'sce_sys'/package.FILE_ROWS
+        rows.write_bytes(file_rows_bytes())
         self.assertEqual(package.content(self.stage),base)
         self.assertEqual(package.manifest(package.content(self.stage)),manifest)
         (self.root/'cc_data_list.h').write_text(header)
@@ -79,11 +98,13 @@ class SpreadPackaging(TestCase):
         with zipfile.ZipFile(vpk) as archive:
             self.assertEqual(archive.read(package.SPREAD_DOTS), self.asset.read_bytes())
             self.assertEqual(archive.read(package.WORLD_PORTRAIT), portrait.read_bytes())
+            self.assertEqual(archive.read(package.FILE_ROWS), rows.read_bytes())
         with zipfile.ZipFile(data) as archive:
             self.assertEqual(archive.read('Evolved/files.sha256'),manifest)
             self.assertEqual(archive.read('Evolved/Content/pack.id'),package.pack_id(manifest))
             self.assertNotIn('Evolved/Content/'+package.SPREAD_DOTS,archive.namelist())
             self.assertNotIn('Evolved/Content/'+package.WORLD_PORTRAIT,archive.namelist())
+            self.assertNotIn('Evolved/Content/'+package.FILE_ROWS,archive.namelist())
 
     def test_open_decoder_requires_separate_app_local_notices(self):
         module=self.stage/package.OPEN_CODEC
