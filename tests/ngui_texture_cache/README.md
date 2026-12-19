@@ -10,10 +10,11 @@ Linux defaults to 13 MiB of retained NGUI texture pixels. This is the
 smallest tested whole-MiB budget that eliminates the observed Settings
 thrashing: the real scene can need three 4 MiB atlas pages at once, plus
 three 256 KiB fonts and other widgets. The old 8 MiB limit repeatedly
-discarded pages. The Vita default remains 8 MiB. To experiment on Vita,
-request `CC_NGUI_TEXTURE_MIB=13` for the Mono build or
-`-DCC_NGUI_TEXTURE_MIB=13` for the AOT CMake build. The range is bounded to
-8–16 MiB. The Linux diagnostic switches are `CC_NGUI_TEXTURE_MIB=8` and
+discarded pages. Vita AOT also defaults to 13 MiB after the Save/Load
+regression below passed. Vita Mono keeps its 8 MiB default. Existing CMake
+build directories keep their cached value; set `-DCC_NGUI_TEXTURE_MIB=13`
+explicitly when refreshing one. The range is bounded to 8–16 MiB.
+The Linux diagnostic switches are `CC_NGUI_TEXTURE_MIB=8` and
 `CC_LINEAR_NGUI_TEXTURE_LOOKUP=1`; setting both replays the old policy.
 The peak counter tracks cached RGBA payload only, not total process or
 GPU memory, guards, or resources pending driver reclamation.
@@ -58,7 +59,7 @@ rather than about 298 MB. Its capture includes a live campaign and its
 timing improvement was smaller and more variable.
 
 The affected ARM objects compiled at both cache limits with the pinned
-VitaSDK. Opt-in higher Vita cache capacity still needs memory high-water
+VitaSDK. The 13 MiB Vita AOT default still needs memory high-water
 and performance checks on a physical Vita. No hardware FPS claim.
 
 ## Classic Save pane regression
@@ -80,3 +81,12 @@ python3 tests/classic_save_pixels.py Screen-Save.ppm vita-save.png
 The check passed the Linux reference and rejected both white Vita3K captures.
 It is intentionally restricted to the dark-red Classic Save theme; it is
 not an all-screen visual-parity test.
+
+
+On the exact same stock Vita3K Classic route, the 13 MiB build kept the
+third page resident. All 110,567 sampled stable pixels across the two
+panes matched the Linux reference exactly, versus zero at 8 MiB. It
+also saved and reopened day 9, then exited the private input replay
+normally after all 116 frames. The release build uses normal controls.
+No texture assets, shader math, or drawing order were changed. These
+are stock Vita3K results, not a physical-Vita memory high-water test.

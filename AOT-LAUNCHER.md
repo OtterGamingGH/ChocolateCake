@@ -82,9 +82,11 @@ and the replay accepted the original infection bonus input. With llvmpipe,
 the same fixture opened Evolution, saved and quit on day 9, reloaded day 9,
 and ran through its last scripted input. The restored map reported two
 infected. It did not establish general emulator stability: the host reported
-recoverable errors, and the Save panes rendered white on both the stock and
-optional open NGUI paths rather than dark red as on Linux. Physical Vita
-compatibility and performance are still unverified.
+recoverable errors. The earlier 8 MiB NGUI cache also drew white Save
+panes with both shader paths after a texture upload failed. The AOT
+default now retains 13 MiB: on the same stock Vita3K route, both panes
+matched the sampled Linux pixels and day-nine save/reload passed again.
+Physical Vita compatibility and performance are still unverified.
 
 ### Startup measurement
 

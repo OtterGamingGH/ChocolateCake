@@ -67,7 +67,8 @@ target_link_options(cake-aot-vita PRIVATE ${RADICAL_DN2CPP_LINK_OPTIONS}
     "-Wl,--wrap=_Z22dn2cpp_pinvoke_resolvePKcS0_S0_ii")
 # Use the same frame/phase counters as the Mono Vita build, with native GC
 # counters. Keep instrumentation out of the default gameplay package.
-set(CC_NGUI_TEXTURE_MIB "8" CACHE STRING "NGUI texture cache budget in MiB (8-16)")
+# The original Save/Load art needs three 4 MiB pages plus font textures.
+set(CC_NGUI_TEXTURE_MIB "13" CACHE STRING "NGUI texture cache budget in MiB (8-16)")
 if(NOT CC_NGUI_TEXTURE_MIB MATCHES "^([89]|1[0-6])$")
     message(FATAL_ERROR "CC_NGUI_TEXTURE_MIB must be 8–16")
 endif()
