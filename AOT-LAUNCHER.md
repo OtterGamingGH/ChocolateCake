@@ -77,8 +77,9 @@ and no replay code. It passed a stock Vita3K title boot and external data
 validation with a separately installed compiler module. The compiler stays
 out of the package. A separately built input replay reached Classic's original
 country selection, loaded the in-game NGUI HUD, and started Bacteria in
-Algeria. The emulator capture showed the map; the test does not establish
-later gameplay, save/reload on Vita, or physical Vita compatibility.
+Algeria. The in-game calendar advanced, the map showed one infected,
+and the replay accepted the original infection bonus input. Vita save/reload
+and physical Vita compatibility are still unverified.
 
 ### Startup measurement
 
@@ -99,8 +100,10 @@ The separate Classic replay still showed stalls up to 22.4 s, so startup
 improvement does not imply an in-game frame-rate improvement. No hardware
 performance number is available.
 
-To collect comparable hardware diagnostics, build AOT with
-`-DCC_PROFILE=ON` and Mono with `CC_PROFILE=1`. Both report `PROFILE` lines
+To collect comparable hardware diagnostics, stage managed code for both
+backends with `CC_PROFILE=1` so it emits the managed phase calls, and keep
+that data and its launcher together. Build AOT with `-DCC_PROFILE=ON` and
+Mono with `CC_PROFILE=1`. Both report `PROFILE` lines
 every 60 frames in `ux0:data/ChocolateCake/runtime.log`. Use the same Vita,
 clock settings, data pack, and actions; separate title/menu from campaign.
 Compare median and p95 frame time (lower is better), stalls over the 33 ms
