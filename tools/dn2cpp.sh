@@ -2,6 +2,7 @@
 # Use Radical's patched dn2cpp backend. Keep the output separate from a release
 # until the generated objects have a non-Mono implementation of the host calls.
 set -euo pipefail
+export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_GENERATE_ASPNET_CERTIFICATE=false
 here=$(cd "$(dirname "$0")" && pwd)
 stage=$(realpath "${1:?stage with Managed/Player.exe}")
 dest=$(realpath -m "${2:?fresh output directory}")
@@ -11,6 +12,7 @@ if [[ -e "$dest" ]];then echo "Choose a fresh output directory" >&2;exit 1;fi
 mkdir -p "$dest"
 args=("$stage/Managed/Player.exe" -o "$dest" --auto-ref --no-ildiet --no-root-all --float-semantics mono)
 for asm in "$stage"/Managed/*.dll;do
+    [[ -f $asm ]] || continue
     case "$(basename "$asm")" in netstandard.dll|mscorlib.dll|System*.dll) continue;; esac
     args+=(-r "$asm")
 done

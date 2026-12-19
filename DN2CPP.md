@@ -31,3 +31,32 @@ local. Prioritize narrowing platform-only call roots already disabled by the
 port. Preserve archive behavior and original UI bindings rather than stubbing
 methods simply to reduce the gap count. Do not replace Mono before the
 original menu paths, campaign saves and scenario routes pass on a real build.
+
+## Experimental Vita AOT reference stage
+
+Build the bound managed stage without exporting media, then prepare a disposable
+AOT input before measurement. The normal Mono stage and release pack still
+use the unmodified references.
+
+```sh
+bash tools/stage-managed.sh "$PC_DATA" /path/to/mono-stage/Managed
+bash tools/stage-dn2cpp.sh /path/to/mono-stage /path/to/aot-stage
+bash tools/dn2cpp.sh /path/to/aot-stage /path/to/measure-output measure
+```
+
+With the same game and toolchain pins, the combined reference stage reported
+51,757 accepted bodies, 62 gaps (down from 67), and 192 reflection warnings.
+Steamworks accounted for 57 gaps in this run.
+
+- The scenario ZIP reference starts with UTF-8, the encoding already selected
+  before the port reads a scenario. The exact unsigned input DLL is verified.
+  The Linux installer fixture checked Unicode and nested Deflate, catalog
+  enumeration, invalid metadata, duplicate names and temporary-directory cleanup.
+- The AOT-only game assembly omits unshipped external Sentry tag callbacks but
+  keeps local Unity crash metadata. It also removes only the two hidden desktop
+  Scenario Creator launch entry points and two vendor ProMouse demo callbacks.
+  The compiler still sees the live controller mouse path. No .NET safety checks,
+  Steam authentication, ownership or service results are changed.
+
+The audit still exits nonzero. No AOT ChocolateCake build is ready, and the
+normal Mono build should remain the default.
