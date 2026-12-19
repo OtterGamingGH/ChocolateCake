@@ -137,7 +137,7 @@ bottom rows locally also lowered upload traffic, but changed normalized
 UVs and failed exact output (54/278 identical captures), so no cropped
 data ships.
 
-The opt-in alternative keeps the texture dimensions and exact texels.
+The lossless path keeps the texture dimensions and exact texels.
 An eligible dynamically revised 256×256 page must have R=G=B for **every**
 pixel, including transparent padding. Store the original (L,A) pair in
 uncompressed luminance-alpha instead of repeating L in all three RGB
@@ -146,10 +146,11 @@ Blend, filtering, painter order, geometry, and previews are unchanged.
 The cache cap stays 13 MiB; conversion uses a bounded 128 KiB scratch
 buffer. This is not a claim about total memory or physical Vita timings.
 
-- Linux diagnostic: `CC_NGUI_LOSSLESS_LA=1`.
-- Vita AOT diagnostic: `-DCC_NGUI_LOSSLESS_LA=ON -DCC_NGUI_TEXTURE_MIB=13`.
-  The build default is OFF. The stock pinned vitaGL path uses A8L8 and
-  checks the returned descriptor/backing before retaining it.
+- Linux: on by default; use `CC_NGUI_LOSSLESS_LA=0` for the control.
+- Vita AOT: on by default at 13 MiB. On existing build directories, set
+  `-DCC_NGUI_LOSSLESS_LA=ON -DCC_NGUI_TEXTURE_MIB=13` explicitly to refresh
+  cached settings. The stock pinned vitaGL path checks the A8L8 descriptor
+  and backing before retaining it.
 
 ```sh
 python3 tests/ngui_texture_cache/test_lossless_la.py
@@ -176,3 +177,29 @@ trace showed:
 The Graphics and Scenarios routes got faster in all five pairs, without
 a reduction in steady draw counts. The shorter controls were noisier.
 These are route times including startup, not whole-game or Vita FPS.
+
+### Stock Vita3K verification
+
+The same normal renderer and matching data were tested with 13 MiB RGBA,
+16 MiB RGBA, and 13 MiB lossless LA; only the private replay fixture
+included profiling hooks. At 13 MiB, the lossless format eliminated all
+144 warmed Clouds texture uploads and evictions (232,783,872 bytes to zero).
+The Guide suffix went from 91 to 36 uploads, or 86,063,048 to 10,827,720
+bytes. The capped peak was 13 MiB, with 12 confirmed A8L8 uploads and no
+format fallbacks in the Guide replay.
+
+Both settled 960×544 captures matched the visually correct 16 MiB control
+pixel-for-pixel. The ordinary 13 MiB run had missing Guide backplates; the
+lossless run restored them. On the Guide's static region, 283,997 of
+283,998 pixels matched the reference Linux image exactly, and the remaining
+pixel differed by at most four channel steps. No 3D settings changed.
+These are asset uploads and capture results, not physical Vita FPS.
+
+### Why the separate shader experiments remain separate
+
+The open NGUI pair currently bypasses the static geometry VBO cache. Its
+synthetic parity test alone does not establish a performance win. The
+open launch and NV12 fixtures do not establish full-game pixel parity or a
+timing improvement, and the terrain alternative adds a second mesh.
+Those shader experiments, profiler instrumentation, and replay inputs
+are not enabled by these menu defaults.

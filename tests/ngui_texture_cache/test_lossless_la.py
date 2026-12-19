@@ -25,6 +25,9 @@ typedef int GLint;
 #define GL_TEXTURE_ALPHA_SIZE 7
 #define GL_UNSIGNED_BYTE 8
 #define GL_CLAMP_TO_EDGE 9
+#define GL_TEXTURE_HEIGHT 10
+#define GL_NO_ERROR 0
+#define GL_OUT_OF_MEMORY 11
 
 struct cached_texture { int id,revision; unsigned bytes,used; GLuint name; unsigned char la; };
 static struct cached_texture cache[128];
@@ -32,20 +35,24 @@ static unsigned clock_tick,cache_bytes,widget_budget=13<<20;
 static unsigned char widget_hint[1024];
 static int widget_hint_disabled,texture_id,texture_revision;
 static GLuint widget=1, next=2, bound;
-static int textures[128],fail_la;
-static unsigned calls, transmitted;
+static int textures[128],fail_la,fail_rgba,fail_name;
+static unsigned calls, transmitted, gl_error;
+static GLenum glGetError(void){ GLenum value=gl_error; gl_error=GL_NO_ERROR; return value; }
 static void cc_profile_widget(unsigned bytes){ assert(bytes); }
 static void cc_profile_upload(unsigned bytes){ transmitted+=bytes; }
 static void cc_profile_ngui_texture(unsigned checks, int hint) { (void)checks; (void)hint; }
 static void cc_profile_ngui_texture_upload(unsigned bytes, unsigned active) { (void)bytes; assert(active<=widget_budget); }
-static void glGenTextures(int count, GLuint *out){ assert(count==1); *out=next++; }
+static void glGenTextures(int count, GLuint *out){ assert(count==1); *out=fail_name?0:next++; }
 static void glDeleteTextures(int count, const GLuint *name){ assert(count==1); textures[*name]=0; }
 static void glBindTexture(GLenum target, GLuint name){ assert(target==GL_TEXTURE_2D); bound=name; }
 static void glTexImage2D(GLenum t,int l,int i,int w,int h,int pad,GLenum f,GLenum ty,const void *p){
     assert(t==GL_TEXTURE_2D && !l && !pad && w==256 && h==256 && p && ty==GL_UNSIGNED_BYTE &&
            (i==GL_LUMINANCE8_ALPHA8?f==GL_LUMINANCE_ALPHA:i==GL_RGBA&&f==GL_RGBA));
     ++calls;
-    textures[bound]=(i==GL_LUMINANCE8_ALPHA8 && fail_la)?0:i;
+    if((i==GL_LUMINANCE8_ALPHA8 && fail_la) ||
+        (i==GL_RGBA && fail_rgba && (bound!=widget || fail_rgba==2))){
+        gl_error=GL_OUT_OF_MEMORY;  // Desktop GL leaves previous storage unchanged.
+    }else textures[bound]=i;
 }
 static void glTexSubImage2D(GLenum t,int l,int x,int y,int w,int h,GLenum f,GLenum ty,const void *p){
     assert(!x && !y && f==GL_RGBA && textures[bound]==GL_RGBA);
@@ -53,7 +60,9 @@ static void glTexSubImage2D(GLenum t,int l,int x,int y,int w,int h,GLenum f,GLen
 }
 static void glGetTexLevelParameteriv(GLenum t,int l,GLenum query,GLint *out){
     assert(t==GL_TEXTURE_2D && !l);
-    *out=textures[bound]==GL_LUMINANCE8_ALPHA8?(query==GL_TEXTURE_WIDTH?256:8):0;
+    int present=textures[bound]!=0;
+    *out=(query==GL_TEXTURE_WIDTH || query==GL_TEXTURE_HEIGHT)?(present?256:0):
+         (textures[bound]==GL_LUMINANCE8_ALPHA8?8:0);
 }
 static void upload_format(GLuint n,unsigned w,unsigned h,const void *p,int wrap,GLenum i,GLenum f,unsigned bytes){
     assert(wrap==GL_CLAMP_TO_EDGE);
@@ -101,6 +110,17 @@ int main(void){
     fail_la=0;
     bind_widget(page,256,256);
     assert(cache_bytes==2*rgba && calls==6 && transmitted==3*la+3*rgba);
+    // A failed GL name or full-sized allocation must not poison the cache.
+    cc_widget_la_enabled=0; texture_id=19; fail_name=1;
+    assert(bind_widget(page,256,256) && bound==widget && cache_bytes==2*rgba);
+    fail_name=0; fail_rgba=1;
+    assert(bind_widget(page,256,256) && bound==widget && cache_bytes==2*rgba);
+    fail_rgba=2;
+    assert(!bind_widget(page,256,256) && cache_bytes==2*rgba);
+    fail_rgba=0;
+    assert(bind_widget(page,256,256) && bound!=widget && cache_bytes==3*rgba);
+    unsigned old=calls;
+    assert(bind_widget(page,256,256) && calls==old && cache_bytes==3*rgba);
     free(cc_widget_la_pixels);
 }
 '''
@@ -110,4 +130,4 @@ with TemporaryDirectory() as root:
     source.write_text(stub + residency + body)
     subprocess.run(["cc", "-std=c11", "-Wall", "-Wextra", "-Werror", "-I", vita, source, "-o", binary], check=True)
     subprocess.run([binary], check=True)
-print("PASS: all 65,536 gray/alpha pairs, cache hits, revisions, colored demotion and unavailable-format fallback")
+print("PASS: all 65,536 gray/alpha pairs, cache hits, revisions, colored demotion and first-upload failures")

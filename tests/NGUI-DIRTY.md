@@ -1,7 +1,7 @@
 # Dirty-only front-end Settings experiment
 
-Normal builds leave this experiment **off**. Set `CC_NGUI_DIRTY_ONLY=1`
-in a local Linux run to enable it. It skips frontend Settings presentation
+Normal builds enable this for front-end Settings. Set
+`CC_NGUI_DIRTY_ONLY=0` for the diagnostic baseline. It skips presentation
 when a slider is already at its limit, a tap leaves both the selected row
 and value unchanged, or navigation wraps to the same row. Volume callbacks
 and preference writes stay unchanged to isolate rendering work. Real
@@ -55,3 +55,12 @@ time from the launcher and its children). The max-volume route went from
 1.26 to 0.72 CPU seconds, and the one-row route from 1.99 to 0.69 CPU
 seconds. Those are workload-specific measurements. The experiment retains
 the existing renderer behavior for idle menus and animated gameplay.
+
+## Combined with lossless texture pages
+
+With both changes together, all 175 visible ticks still matched the
+off/off control on Linux AOT. The three key steady checks were
+180 → 0 draws for repeated clamped volume input, 165 → 0 for one-row
+navigation, and 180 → 180 when the volume really changed. The idle
+control remained at zero. This confirms the combination; the run
+was concurrent with a cross-build and is not a timing benchmark.

@@ -9,7 +9,9 @@ enum { CC_NGUI_LA_EDGE=256 };
 #define CC_NGUI_LA_INTERNAL GL_LUMINANCE8_ALPHA8
 #endif
 static int cc_widget_la_enabled=
-#if defined(__vita__) && defined(CC_NGUI_LOSSLESS_LA)
+#if !defined(__vita__)
+    1
+#elif defined(CC_NGUI_LOSSLESS_LA)
     CC_NGUI_LOSSLESS_LA
 #else
     0

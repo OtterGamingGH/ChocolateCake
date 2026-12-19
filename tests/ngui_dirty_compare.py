@@ -49,7 +49,7 @@ def visible_frames(profile, ticks):
     return samples, len(captures)
 
 
-def execute(package, work, route, captures, dirty_only):
+def execute(package, work, route, captures, dirty_only, lossless_la):
     work.mkdir()
     # The focus case moves to the one-row Clouds setting before wrapping.
     prefix = 'DDDCCBDC' if route=='focus' else 'DDDCC'
@@ -60,8 +60,9 @@ def execute(package, work, route, captures, dirty_only):
     for key in ('CC_AOT_PLAYER','CC_LINEAR_NGUI_TEXTURE_LOOKUP','CC_DIRECT_UI',
                 'CC_DIRECT_NGUI_GEOMETRY','CC_PROFILE_NO_CAPTURES','CC_TRACE_WAIT','CC_NGUI_DIRTY_ONLY'):
         env.pop(key,None)
-    if dirty_only:
-        env['CC_NGUI_DIRTY_ONLY']='1'
+    env['CC_NGUI_DIRTY_ONLY']='1' if dirty_only else '0'
+    if lossless_la is not None:
+        env['CC_NGUI_LOSSLESS_LA']='1' if lossless_la else '0'
     if not captures:
         env['CC_PROFILE_NO_CAPTURES']='1'
     cpu_start = resource.getrusage(resource.RUSAGE_CHILDREN)
@@ -97,6 +98,7 @@ def main():
     parser.add_argument('candidate',type=Path,help='profiled Linux package directory')
     parser.add_argument('output',type=Path,help='new output directory')
     parser.add_argument('--toggle',action='store_true',help='enable CC_NGUI_DIRTY_ONLY only for candidate; permits the same binary')
+    parser.add_argument('--lossless-la',action='store_true',help='also switch to lossless LA only for candidate')
     parser.add_argument('--repeat',type=int,default=5)
     parser.add_argument('--route',action='append',choices=tuple(PATTERNS))
     args = parser.parse_args()
@@ -116,7 +118,8 @@ def main():
             order = tuple(packages) if repeat%2==0 else tuple(reversed(packages))
             for name in order:
                 frames,stats = execute(packages[name],output/f'{route}-{repeat}-{name}',route,
-                                       repeat==0,args.toggle and name=='candidate')
+                                       repeat==0,args.toggle and name=='candidate',
+                                       (name=='candidate') if args.lossless_la else None)
                 print(json.dumps(dict(route=route,run=repeat,policy=name,**stats)),flush=True)
                 if repeat==0:
                     originals[name]=frames

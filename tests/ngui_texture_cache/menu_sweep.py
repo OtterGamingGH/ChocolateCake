@@ -39,8 +39,8 @@ def run(package, output, label, budget, trial, policy, lossless_la):
                 'CC_PROFILE_NO_CAPTURES', 'CC_TRACE_WAIT', 'CC_TRACE_WINS',
                 'CC_NGUI_LOSSLESS_LA'):
         env.pop(key, None)
-    if lossless_la:
-        env['CC_NGUI_LOSSLESS_LA'] = '1'
+    env['CC_NGUI_DIRTY_ONLY'] = '0'
+    env['CC_NGUI_LOSSLESS_LA'] = '1' if lossless_la else '0'
     if not capture:
         env['CC_PROFILE_NO_CAPTURES'] = '1'
     cpu_start = resource.getrusage(resource.RUSAGE_CHILDREN)

@@ -656,13 +656,28 @@ static int bind_cached_widget(struct cached_texture *slot,const unsigned char *p
     return 1;
 }
 
-static void bind_widget(const unsigned char *pixels,int w,int h){
+// First-time RGBA allocation can fail after GL has returned a name.
+static int widget_rgba_backed(int w,int h){
+#ifdef __vita__
+    // A freshly allocated texture name has no storage if vitaGL failed.
+    // The pinned implementation just returns the current texture slot's data.
+    (void)w;(void)h;
+    return vglGetTexDataPointer(GL_TEXTURE_2D)!=NULL;
+#else
+    GLint actual_w=0,actual_h=0;
+    glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&actual_w);
+    glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_HEIGHT,&actual_h);
+    return actual_w==w && actual_h==h;
+#endif
+}
+
+static int bind_widget(const unsigned char *pixels,int w,int h){
     const unsigned rgba_bytes=4u*w*h;
     cc_profile_widget(rgba_bytes);
     if(!texture_id || rgba_bytes>widget_budget){
         cc_profile_ngui_texture_upload(rgba_bytes,cache_bytes);
         upload(widget,w,h,pixels,GL_CLAMP_TO_EDGE);
-        return;
+        return 1;
     }
     const unsigned hint=((uint32_t)texture_id*2654435761u)>>22;
     unsigned checks=0,bytes=rgba_bytes;
@@ -675,7 +690,7 @@ static void bind_widget(const unsigned char *pixels,int w,int h){
         if(slot->id==texture_id){
             if(bind_cached_widget(slot,pixels,w,h)){
                 cc_profile_ngui_texture(checks,1);
-                return;
+                return 1;
             }
             // An LA revision unexpectedly became colored (or failed GPU
             // allocation). Re-admit it at the full, correct RGBA size.
@@ -692,7 +707,7 @@ static void bind_widget(const unsigned char *pixels,int w,int h){
                 if(bind_cached_widget(slot,pixels,w,h)){
                     if(!widget_hint_disabled)widget_hint[hint]=i+1;
                     cc_profile_ngui_texture(checks,0);
-                    return;
+                    return 1;
                 }
                 evict_widget(slot);
                 prepared=1;la=0;bytes=rgba_bytes;
@@ -727,15 +742,35 @@ static void bind_widget(const unsigned char *pixels,int w,int h){
                 continue;
             }
         }else{
-            cc_profile_ngui_texture_upload(bytes,cache_bytes+bytes);
-            upload(name,w,h,pixels,GL_CLAMP_TO_EDGE);
+            if(name){
+                cc_profile_ngui_texture_upload(bytes,cache_bytes+bytes);
+                upload(name,w,h,pixels,GL_CLAMP_TO_EDGE);
+            }
+            if(!name || !widget_rgba_backed(w,h)){
+                if(name)glDeleteTextures(1,&name);
+                cc_profile_ngui_texture(checks,0);
+                if(!widget)return 0;
+                // The reserved transient texture can still draw the current
+                // widget, but never publish a failed ID or charge cache bytes.
+                cc_profile_ngui_texture_upload(bytes,cache_bytes);
+#ifndef __vita__
+                // Desktop GL may retain old same-sized storage on OOM.
+                // Account for errors from the failed admission before retry.
+                while(glGetError()!=GL_NO_ERROR){}
+#endif
+                upload(widget,w,h,pixels,GL_CLAMP_TO_EDGE);
+#ifndef __vita__
+                if(glGetError()!=GL_NO_ERROR)return 0;
+#endif
+                return widget_rgba_backed(w,h);
+            }
         }
         empty->id=texture_id;empty->revision=texture_revision;
         empty->used=clock_tick;empty->bytes=bytes;cache_bytes+=bytes;
         empty->name=name;empty->la=(unsigned char)la;
         if(!widget_hint_disabled)widget_hint[hint]=(unsigned)(empty-cache)+1;
         cc_profile_ngui_texture(checks,0);
-        return;
+        return 1;
     }
 }
 #include "ngui_geometry.inc"
@@ -747,7 +782,7 @@ void cc_widgets(const unsigned char *pixels,int w,int h,const float *xyuv,const 
         if(getenv("CC_DIRECT_NGUI_GEOMETRY"))ngui_geometry_disabled=1;
         if(getenv("CC_LINEAR_NGUI_TEXTURE_LOOKUP"))widget_hint_disabled=1;
         const char *la=getenv("CC_NGUI_LOSSLESS_LA");
-        if(la && !strcmp(la,"1"))cc_widget_la_enabled=1;
+        if(la && (!strcmp(la,"0") || !strcmp(la,"1")))cc_widget_la_enabled=la[0]=='1';
         const char *mib=getenv("CC_NGUI_TEXTURE_MIB");
         if(mib){
             if(mib[0]=='8' && !mib[1])widget_budget=8u<<20;
@@ -757,7 +792,7 @@ void cc_widgets(const unsigned char *pixels,int w,int h,const float *xyuv,const 
         }
     }
 #endif
-    bind_widget(pixels,w,h);
+    if(!bind_widget(pixels,w,h))return;
     // Sharedassets shader 1641 uses One, OneMinusSrcAlpha. Straight-alpha
     // sheets use the blend factors of 1638. Restore the default for the HUD.
     int premultiplied=(texture_revision & 0x40000000)!=0;

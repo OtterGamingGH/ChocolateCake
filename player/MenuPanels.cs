@@ -9,9 +9,9 @@ sealed partial class Menu {
     EAchievement[] allAwards;
     static readonly int[] OptionsOrder={3,0,1,2,4};
     bool BlueOptions {get{return pausedMenu && mode==IGame.GameType.Cure;}}
-    // Explicit, reversible experiment. Paused gameplay can have a changing
-    // world backdrop; leave its original presentation path untouched.
-    readonly bool dirtyOnlyOptions=Environment.GetEnvironmentVariable("CC_NGUI_DIRTY_ONLY")=="1";
+    // Paused gameplay can have a changing world backdrop. Gate only the
+    // front-end; the opt-out retains the original path for A/B tests.
+    readonly bool dirtyOnlyOptions=Environment.GetEnvironmentVariable("CC_NGUI_DIRTY_ONLY")!="0";
     bool DirtyOnlyOptions {get{return dirtyOnlyOptions && !pausedMenu;}}
     int VolumeLevel(int n){return n==0?master:n==1?music:effects;}
     void ApplyVolume(){hud.SetVolumes(master,music,effects);}
