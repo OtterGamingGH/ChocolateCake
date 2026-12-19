@@ -238,7 +238,15 @@ namespace ChocolateCake {
         public void SetRoutes(TravelRoutes routes){Routes=routes;}
         public string SaveState(){return game.GetSerializedGameState();}
         static readonly FieldInfo countryField=typeof(CountryView).GetField("country",BindingFlags.Instance|BindingFlags.NonPublic);
-        void AttachCountries(){foreach(var pair in views)countryField.SetValue(pair.Value,World.GetCountry(pair.Key));}
+        void AttachCountries(){
+            foreach(var pair in views){
+                var country=World.GetCountry(pair.Key);
+                countryField.SetValue(pair.Value,country);
+                // Old offline saves may predate the fort-position binding.
+                if(country!=null && country.hasAliveFort && !country.fortPosition.HasValue)
+                    country.fortPosition=pair.Value.transform.position;
+            }
+        }
         public void Restore(string state){
             game.LoadGameState(state,null);AttachCountries();game.ResumeGame();
             travel.Clear();
@@ -359,7 +367,14 @@ namespace ChocolateCake {
         [Bind(typeof(CountryView),"BloodRageEffect")] public static void RageEffect(CountryView view){}
         [Bind(typeof(CountryView),"BloodRageEffectEnd")] public static void EndRageEffect(CountryView view,bool instantly){}
         [Bind(typeof(CountryView),"ApeRampageEffect")] public static void RampageEffect(CountryView view,long count){}
-        [Bind(typeof(CInterfaceManager),"SpawnFort")] public static void Fort(CInterfaceManager self,CountryView view){}
+        [Bind(typeof(CInterfaceManager),"SpawnFort")]
+        public static void Fort(CInterfaceManager self,CountryView view){
+            // The original AttachFort records a world-space anchor for drone
+            // launch distance. Offline campaigns do not create its 3D prefab.
+            var country=view?.GetCountry();
+            if(country!=null && !country.fortPosition.HasValue)
+                country.fortPosition=view.transform.position;
+        }
         [Bind(typeof(CInterfaceManager),"UpdateApeLab")] public static void UpdateLab(CInterfaceManager self,CountryView view,EApeLabState state){}
         [Bind(typeof(Analytics),"Event")] public static void ScreenEvent(string name,bool report) {}
         [Bind(typeof(Analytics),"Event")] public static void TextEvent(string name,string value,bool report) {}
