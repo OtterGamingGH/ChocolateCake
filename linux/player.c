@@ -293,7 +293,12 @@ int main(int argc,char **argv){
     SDL_GL_DeleteContext(ctx);SDL_DestroyWindow(window);SDL_Quit();
     if(probe){
         cc_profile_ngui_report();
-        if(trace){printf("Trace captures=%d result=%d\n",captures,rc);return rc||!prefab||(!profile_no_captures && captures<2);}
+        if(trace){
+            printf("Trace captures=%d result=%d\n",captures,rc);
+            // An input-free, retained title is expected to present only once.
+            int minimum=strspn(trace,".")==strlen(trace)?1:2;
+            return rc||!prefab||(!profile_no_captures && captures<minimum);
+        }
         printf("Save day %d / restore day %d\n",saved,restored);
         printf("Probe prefab=%d campaign=%d frames=%d audio_blocks=%u result=%d\n",prefab,started,cc_frame,queued,rc);
         if(xeno){printf("Xenolith impacts=%d evolutions=%d\n",impacts,techs);if(impacts<2||techs<2)return 7;}

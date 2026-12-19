@@ -161,6 +161,8 @@ namespace ChocolateCake {
 
         public void BindRoutes(TitleRoutes routes){if(prefab!=null)prefab.BindRoutes(routes);}
         public bool Imported {get{return prefab!=null;}}
+        public bool OriginalSidebar {get{return prefab!=null&&prefab.SidebarInstalled;}}
+        public TitleSideAction SidebarTouch(int x,int y){return prefab==null?TitleSideAction.None:prefab.TouchSidebar(x,y);}
         public void SetRowLabel(int index,string message){labels[index].text=message;dirty=true;}
         public int Hit(int x,int y){
             if(prefab!=null && PrefabMenu.UsesRows(page))return prefab.Hit(x,y);

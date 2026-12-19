@@ -41,6 +41,7 @@ python3 "$here/tools/menu_art.py" "$stage/sce_sys/frontend"
 python3 "$here/tools/menu_index.py" "$data" "$stage/menu_index.h"
 
 python3 "$here/tools/prefabs.py" "$data" "$stage/sce_sys/frontend/prefabs.bin"
+python3 "$here/tools/prefabs.py" "$data" "$stage/sce_sys/frontend/title-sidebar.bin" --sidebar
 
 # Keep the raw index available for desktop packaging. The Vita compiler and
 # the external data pack must use the same compact index and texture offsets.

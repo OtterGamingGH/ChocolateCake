@@ -16,6 +16,7 @@ OPEN_CODEC_NOTICES = ('LICENSE-FFmpeg-LGPL-2.1.txt','NOTICE-FFmpeg.txt')
 WORLD_PORTRAIT = 'media/world-portrait.rgba'
 FILE_ROWS = 'frontend/file-rows.bin'
 ACHIEVEMENT_ROWS = 'frontend/achievements.bin'
+TITLE_SIDEBAR = 'frontend/title-sidebar.bin'
 SPREAD_DOTS = 'media/spread-dots.bin'
 SPREAD_DOTS_HEAD = struct.Struct('<4s3f256f')
 SPREAD_DOTS_PALETTES = SPREAD_DOTS_HEAD.size + 128*64*4
@@ -53,6 +54,13 @@ def validate_achievement_rows(raw):
     if struct.unpack_from('<2I',raw,head)!=(8,8):
         raise ValueError('Invalid achievement crop dimensions')
 
+def validate_title_sidebar(raw):
+    if not 24 <= len(raw) <= 4500000:
+        raise ValueError('Invalid title sidebar length')
+    magic, index_end, payload=struct.unpack_from('<4sqq',raw)
+    if magic!=b'CPR1' or not 24 <= index_end <= 65536 or payload<=0 or index_end+payload!=len(raw):
+        raise ValueError('Invalid title sidebar framing')
+
 def optional_launch_media(stage):
     # This file is regenerated from the player's own game by the patcher.
     # App-local placement keeps old external pack fingerprints compatible.
@@ -80,6 +88,12 @@ def optional_launch_media(stage):
             raise ValueError('Invalid staged achievement companion')
         validate_achievement_rows(awards.read_bytes())
         media[ACHIEVEMENT_ROWS]=awards
+    side=stage/'sce_sys'/TITLE_SIDEBAR
+    if side.exists() or side.is_symlink():
+        if side.is_symlink() or not side.is_file() or side.stat().st_size>4500000:
+            raise ValueError('Invalid staged title sidebar')
+        validate_title_sidebar(side.read_bytes())
+        media[TITLE_SIDEBAR]=side
     return media
 
 def launcher_entries(stage):
@@ -124,7 +138,7 @@ def content(stage):
         for f in sorted(folder.rglob('*')):
             if not f.is_file():continue
             key=f.relative_to(stage/'sce_sys').as_posix()
-            if key in (SPREAD_DOTS,WORLD_PORTRAIT,FILE_ROWS,ACHIEVEMENT_ROWS):continue
+            if key in (SPREAD_DOTS,WORLD_PORTRAIT,FILE_ROWS,ACHIEVEMENT_ROWS,TITLE_SIDEBAR):continue
             if key=='frontend/prefabs.bin':f=compact/'sce_sys'/key
             add('Content/'+key,f)
     for group in ('Managed','lib','etc'):tree(stage/group,'Runtime/'+group)

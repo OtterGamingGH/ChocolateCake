@@ -286,7 +286,32 @@ sealed partial class Menu : IDisposable {
             return;
         }
         if(dirty){dirty=false;Platform.Menu((int)page,row);ngui.Select((int)page,row);}
-        ngui.Present(page==Page.Title?(System.Action)DrawSocial:page==Page.Single?(System.Action)DrawMode:null);
+        ngui.Present(page==Page.Title?(System.Action)DrawTitleRail:page==Page.Single?(System.Action)DrawMode:null);
+    }
+    void DrawTitleRail(){
+        if(!ngui.OriginalSidebar){DrawSocial();return;}
+        if(!warmingTitle)Platform.PresentNgui();
+    }
+    bool TitleRailTap(TitleSideAction action){
+        switch(action){
+        case TitleSideAction.None:return false;
+        case TitleSideAction.Changed:ngui.Invalidate();return true;
+        case TitleSideAction.Soundtrack:settingsTab=0;Open(Page.Settings);return true;
+        case TitleSideAction.Cure:case TitleSideAction.Xenolith:
+            scenarioSpecial=false;scenarioId=null;
+            bool cure=action==TitleSideAction.Cure;
+            mode=cure?Mode.Cure:Mode.Classic;modeRow=cure?2:0;
+            Open(cure?Page.Cure:Page.Special,cure?0:4);return true;
+        case TitleSideAction.Outbreak:
+            scenarioSpecial=false;scenarioId=null;
+            mode=title.SelectMode(1);modeRow=1;
+            OutbreakEntry();return true;
+        case TitleSideAction.Feedback:case TitleSideAction.Card:case TitleSideAction.Discord:case TitleSideAction.Mobile:
+            // Local-only: these original buttons can open desktop store/community links.
+            Platform.Status("NGUI title action "+action+" not opened (offline)");
+            return true;
+        default:return false;
+        }
     }
     int promo; readonly string[] cards={"after_inc_logo","rebel_inc_logo","board_game_logo"};
 	private void DrawSocial()
@@ -472,7 +497,8 @@ sealed partial class Menu : IDisposable {
         int tx,ty,count=cachedRows.Length;
         if(Platform.Touch(out tx,out ty)!=0){
             if(FrontTap(tx,ty))return true;
-            if (page == Page.Title && tx >= 802)
+            if(page==Page.Title&&ngui.OriginalSidebar&&TitleRailTap(ngui.SidebarTouch(tx,ty)))return true;
+            if (page == Page.Title && !ngui.OriginalSidebar && tx >= 802)
 			{
 				if (ty >= 441 && ty < 532)
 				{

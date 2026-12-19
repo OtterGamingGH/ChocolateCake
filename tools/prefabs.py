@@ -4,6 +4,7 @@ The index holds file offsets, atlas rectangles and source IDs. The Vita opens
 the original files for every transform, widget, font and texture it loads.
 """
 import argparse
+from io import BytesIO
 import struct
 import zlib
 from pathlib import Path
@@ -37,7 +38,15 @@ def put_text(out, value):
     out.write(raw)
 
 
-def prefab_index(data, output):
+# Original control nodes in the SocialPanel. Hit targets are their serialized
+# UISprites (not whole-card rectangles drawn by the Vita front end).
+SOCIAL_LINKS = (21370, 22065, 39776, 39915, 30901, 23479, 19152, 40065, 30847,
+                35473, 35443, 26496, 32778, 34501,
+                19575, 22762, 26007, 34700, 35466, 32730, 19097)
+SOCIAL_DOTS = (118843, 104688, 105178)
+
+
+def prefab_index(data, output, sidebar=False):
     source = data / "sharedassets0.assets"
     stream = data / "sharedassets0.assets.resS"
     assets = UnityPy.load(str(source)).assets[0]
@@ -148,6 +157,8 @@ def prefab_index(data, output):
                 key = child.read().m_Name
                 if node == root and key not in selected:
                     continue
+                if sidebar and not child.read().m_IsActive:
+                    continue
                 if key in ("Button_04_ScenarioEditor", "GlyphControllerFocused", "CursorAnchor",
                            "Highlight (UNUSED)", "Checkmark"):
                     continue
@@ -156,34 +167,73 @@ def prefab_index(data, output):
         walk(root, -1)
         definitions.append(nodes)
 
-    single = objects[22944]
-    title = objects[9053]
-    add(title, {"Background", "Decoration", "Divider", "Text_Header", "UITable_Lower", "UITable_Upper"}, TITLE_ROWS)
-    mode_panel = named(single, "SelectGameMode_Panel")
-    modes = named(mode_panel, "SelectGameMode_ButtonsGrid")
-    add(modes, set(MODE_ROWS) | {"05_Divider"}, MODE_ROWS)
-    hero = named(single, "GameModeDescription_Panel")
-    add(hero, {"Background_GameModeDescription_Icon", "Icon_GameModeDescription", "Icon_GameModeDescription_Glow"},
-        hero=True)
+    if sidebar:
+        add(objects[14673], {"Anchor-TopRight", "Anchor-BottomRight"})
+        by_id = {node.path_id: i for i, (_, _, node, _, _, _) in enumerate(definitions[0])}
+        sidebar_links = [by_id[i] for i in SOCIAL_LINKS]
+        dot_names = []
+        for component in SOCIAL_DOTS:
+            raw = objects[component].get_raw_data()
+            target, = struct.unpack_from("<q", raw, 112)
+            atlas_id, = struct.unpack_from("<q", objects[target].get_raw_data(), 72)
+            at = 120
+            states = []
+            for _ in range(4):
+                name, at = text(raw, at)
+                states.append(name)
+            for name in (states[0], states[3]):
+                use_sprite(atlas_id, name)
+            dot_names.append((atlas_id, states[0], states[3]))
+    else:
+        single = objects[22944]
+        title = objects[9053]
+        add(title, {"Background", "Decoration", "Divider", "Text_Header", "UITable_Lower", "UITable_Upper"}, TITLE_ROWS)
+        mode_panel = named(single, "SelectGameMode_Panel")
+        modes = named(mode_panel, "SelectGameMode_ButtonsGrid")
+        add(modes, set(MODE_ROWS) | {"05_Divider"}, MODE_ROWS)
+        hero = named(single, "GameModeDescription_Panel")
+        add(hero, {"Background_GameModeDescription_Icon", "Icon_GameModeDescription", "Icon_GameModeDescription_Glow"},
+            hero=True)
 
-    add(single, {"Background", "Button_Back", "Decoration"})
-    add(hero, {"Background","Divider","Text_GameModeDescription_Title","Text_GameModeDescription_Details"})
+        add(single, {"Background", "Button_Back", "Decoration"})
+        add(hero, {"Background","Divider","Text_GameModeDescription_Title","Text_GameModeDescription_Details"})
+
+    payload = BytesIO()
+    def sidebar_chunk(raw):
+        off = payload.tell()
+        payload.write(raw)
+        return off
 
     def span(out, obj):
-        out.write(struct.pack("<qi", obj.byte_start, obj.byte_size))
+        off = sidebar_chunk(obj.get_raw_data()) if sidebar else obj.byte_start
+        out.write(struct.pack("<qi", off, obj.byte_size))
 
-    with output.open("wb") as out:
-        out.write(struct.pack("<4sqqi", b"CPF1", source.stat().st_size, stream.stat().st_size, len(fonts)))
+    with output.open("wb") as out, source.open("rb") as native, stream.open("rb") as streamed:
+        out.write(struct.pack("<4sqqi", b"CPR1" if sidebar else b"CPF1",
+                              source.stat().st_size, stream.stat().st_size, len(fonts)))
         for path in sorted(fonts):
             obj = objects[path]
             font = bytes(obj.read().m_FontData)
             start = obj.get_raw_data().find(font)
             assert start >= 0 and font[:4] == b"\0\1\0\0"
-            out.write(struct.pack("<iqiI", path, obj.byte_start + start, len(font), zlib.crc32(font)))
+            off, length = (0, 0) if sidebar else (obj.byte_start + start, len(font))
+            out.write(struct.pack("<iqiI", path, off, length, zlib.crc32(font)))
         out.write(struct.pack("<i", len(regions)))
         for (atlas_id, name), info in sorted(regions.items()):
             out.write(struct.pack("<i", atlas_id))
             put_text(out, name)
+            if sidebar:
+                off, stride, w, h, fmt, inline, *edges = info
+                step = w*4
+                block = streamed if not inline else native
+                where = payload.tell() + (h-1)*step
+                for y in reversed(range(h)):
+                    block.seek(off-y*stride)
+                    row = block.read(step)
+                    if len(row) != step:
+                        raise ValueError(f"Truncated original sprite {name}")
+                    payload.write(row)
+                info = (where, step, w, h, fmt, 1, *edges)
             out.write(struct.pack("<q13i", *info))
         out.write(struct.pack("<i", len(definitions)))
         for nodes in definitions:
@@ -197,11 +247,23 @@ def prefab_index(data, output):
                     span(out, obj)
                     put_text(out, hover)
                     put_text(out, alternate)
+        if sidebar:
+            out.write(struct.pack("<" + "i"*len(sidebar_links), *sidebar_links))
+            for source, normal, disabled in dot_names:
+                out.write(struct.pack("<i", source))
+                put_text(out, normal)
+                put_text(out, disabled)
+            header_end = out.tell()
+            binary = payload.getbuffer()
+            out.write(binary)
+            out.seek(4)
+            out.write(struct.pack("<qq", header_end, len(binary)))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("data", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--sidebar", action="store_true")
     args = parser.parse_args()
-    prefab_index(args.data, args.output)
+    prefab_index(args.data, args.output, args.sidebar)

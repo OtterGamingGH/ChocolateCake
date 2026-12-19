@@ -35,7 +35,7 @@ for media in spread-dots.bin world-portrait.rgba; do
         install -D -m 0644 "$stage/sce_sys/media/$media" "$out/media/$media"
     fi
 done
-for rows in file-rows.bin achievements.bin; do
+for rows in file-rows.bin achievements.bin title-sidebar.bin; do
     if [[ -f "$stage/sce_sys/frontend/$rows" ]]; then
         install -D -m 0644 "$stage/sce_sys/frontend/$rows" "$out/frontend/$rows"
     fi

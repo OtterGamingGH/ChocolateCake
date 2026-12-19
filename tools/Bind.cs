@@ -41,6 +41,34 @@ class Bind {
             il.Emit(OpCodes.Ret);
             Console.WriteLine(target.FullName);
         }
+        // Pure carousel transitions only. The original OpenLink and Awake
+        // are deliberately not referenced: they perform desktop link/analytics setup.
+        var calls=bridge.GetType("ChocolateCake.PromoTransitions");
+        if(calls!=null){
+            const string game="Assembly-CSharp.dll";
+            ModuleDefinition module;
+            if(!modules.TryGetValue(game,out module))modules[game]=module=ModuleDefinition.ReadModule(Path.Combine(a[1],game),options);
+            var controller=module.GetType("UIPromoRotation");
+            foreach(string name in new[]{"Select","Previous","Next"}){
+                string[] arguments=name=="Select"?new[]{"System.Int32"}:new string[0];
+                var target=controller.Methods.Single(m=>m.Name==name&&!m.IsStatic&&m.IsPrivate&&
+                    m.ReturnType.FullName=="System.Void"&&arguments.SequenceEqual(m.Parameters.Select(p=>p.ParameterType.FullName)));
+                target.IsPublic=true;
+                var call=calls.Methods.Single(m=>m.Name==name&&m.IsStatic&&m.ReturnType.FullName=="System.Void"&&
+                    new[]{"UIPromoRotation"}.Concat(arguments).SequenceEqual(m.Parameters.Select(p=>p.ParameterType.FullName)));
+                call.Body=new MethodBody(call);
+                var il=call.Body.GetILProcessor();
+                foreach(var p in call.Parameters)il.Emit(OpCodes.Ldarg,p);
+                il.Emit(OpCodes.Call,bridge.ImportReference(target));
+                il.Emit(OpCodes.Ret);
+                Console.WriteLine("Original promo transition: "+target.FullName);
+            }
+            string staged=a[0]+".bind";
+            bridge.Write(staged);
+            bridge.Dispose();
+            File.Copy(staged,a[0],true);
+            File.Delete(staged);
+        }
         foreach(var entry in modules)entry.Value.Write(Path.Combine(a[2],entry.Key));
     }
 }
