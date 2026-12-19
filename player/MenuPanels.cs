@@ -26,9 +26,11 @@ sealed partial class Menu {
     void DrawOptions(){
         int tab=page==Page.Settings?settingsTab:row;
         hud.OptionsWindow(BlueOptions,tab,page==Page.Settings?row:-1,master,music,effects);
+        if(hud.AutoPauseWindow(BlueOptions,tab,autoPause))return;
         if(tab!=0){
             string caption=tab==1?"Clouds":tab==2?"Cursor speed":tab==3?"Auto-pause news":"Large descriptions";
             string val=tab==2?(fast?"Fast":"Normal"):(tab==1?clouds:tab==3?autoPause:large)?"On":"Off";
+            hud.Text("Vita port options",188,153,295,13);
             hud.Text(caption,188,180,295,18);
             hud.Text("<     "+val+"     >",534,180,215,18,1,page==Page.Settings);
             hud.Text(tab==1?"Show moving clouds above the world map.":tab==2?"Left stick   Move cursor\nRight stick   Zoom\nSquare   Disease\nTriangle   World\nStart   Pause":tab==3?"Stop time and open News when a new report appears.":"Increase description text size in supported menus.",188,229,573,16,6);
@@ -41,7 +43,18 @@ sealed partial class Menu {
             int hit=hud.OptionsHit(BlueOptions,x,y,out level);
             if(hit==-2){Back();return true;}
             int tab=page==Page.Options?row:settingsTab;
-            if(hit>=0 && level<0){settingsTab=hit;Open(Page.Settings);return true;}
+            if(hit>=0 && level<0){
+                if(page!=Page.Settings||settingsTab!=hit){settingsTab=hit;Open(Page.Settings);}
+                return true;
+            }
+            if(tab==3&&hud.OriginalAutoPauseAvailable()){
+                int dir=hud.AutoPauseHit(BlueOptions,x,y);
+                if(dir!=0){
+                    if(page==Page.Options){settingsTab=tab;Open(Page.Settings);}
+                    ChangeSetting(dir);
+                }
+                return true;
+            }
             if(hit>=0 && tab==0){
                 if(page==Page.Options){settingsTab=0;Open(Page.Settings);}
                 bool focusChanged=row!=hit;

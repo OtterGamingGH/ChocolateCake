@@ -390,7 +390,7 @@ sealed partial class Menu : IDisposable {
             visualChanged=previous!=next;
             if(row==0)master=next;else if(row==1)music=next;else effects=next;
             ApplyVolume();File.WriteAllText(Path.Combine(root,row==0?"master.cfg":row==1?"music.cfg":"effects.cfg"),VolumeLevel(row).ToString());
-        }else if(settingsTab==1){clouds=!clouds;Flag("clouds-off",!clouds);}else if(settingsTab==2){fast=!fast;Flag("fast-cursor",fast);}else if(settingsTab==3){autoPause=!autoPause;Flag("auto-pause",autoPause);}else{large=!large;Flag("large-text",large);}
+        }else if(settingsTab==1){clouds=!clouds;Flag("clouds-off",!clouds);}else if(settingsTab==2){fast=!fast;Flag("fast-cursor",fast);}else if(settingsTab==3){autoPause=hud.MoveAutoPause(BlueOptions,dir,autoPause);Flag("auto-pause",autoPause);}else{large=!large;Flag("large-text",large);}
         // Preserve the existing volume/config side effects, but do not
         // rebuild a front-end window when its value and focus are identical.
         if(!DirtyOnlyOptions || visualChanged || focusChanged){cachedRows=Rows();dirty=true;}

@@ -17,6 +17,7 @@ WORLD_PORTRAIT = 'media/world-portrait.rgba'
 FILE_ROWS = 'frontend/file-rows.bin'
 ACHIEVEMENT_ROWS = 'frontend/achievements.bin'
 TITLE_SIDEBAR = 'frontend/title-sidebar.bin'
+AUTOPAUSE = 'frontend/auto-pause.bin'
 SPREAD_DOTS = 'media/spread-dots.bin'
 SPREAD_DOTS_HEAD = struct.Struct('<4s3f256f')
 SPREAD_DOTS_PALETTES = SPREAD_DOTS_HEAD.size + 128*64*4
@@ -61,6 +62,12 @@ def validate_title_sidebar(raw):
     if magic!=b'CPR1' or not 24 <= index_end <= 65536 or payload<=0 or index_end+payload!=len(raw):
         raise ValueError('Invalid title sidebar framing')
 
+def validate_autopause(raw):
+    if not 4+40+61*47*4 < len(raw) <= 32768 or raw[:4]!=b'COP1':
+        raise ValueError('Invalid AutoPause companion')
+    if struct.unpack_from('<2I',raw,4)!=(61,47):
+        raise ValueError('Invalid AutoPause crop dimensions')
+
 def optional_launch_media(stage):
     # This file is regenerated from the player's own game by the patcher.
     # App-local placement keeps old external pack fingerprints compatible.
@@ -94,6 +101,12 @@ def optional_launch_media(stage):
             raise ValueError('Invalid staged title sidebar')
         validate_title_sidebar(side.read_bytes())
         media[TITLE_SIDEBAR]=side
+    auto=stage/'sce_sys'/AUTOPAUSE
+    if auto.exists() or auto.is_symlink():
+        if auto.is_symlink() or not auto.is_file() or auto.stat().st_size>32768:
+            raise ValueError('Invalid staged AutoPause companion')
+        validate_autopause(auto.read_bytes())
+        media[AUTOPAUSE]=auto
     return media
 
 def launcher_entries(stage):
@@ -138,7 +151,7 @@ def content(stage):
         for f in sorted(folder.rglob('*')):
             if not f.is_file():continue
             key=f.relative_to(stage/'sce_sys').as_posix()
-            if key in (SPREAD_DOTS,WORLD_PORTRAIT,FILE_ROWS,ACHIEVEMENT_ROWS,TITLE_SIDEBAR):continue
+            if key in (SPREAD_DOTS,WORLD_PORTRAIT,FILE_ROWS,ACHIEVEMENT_ROWS,TITLE_SIDEBAR,AUTOPAUSE):continue
             if key=='frontend/prefabs.bin':f=compact/'sce_sys'/key
             add('Content/'+key,f)
     for group in ('Managed','lib','etc'):tree(stage/group,'Runtime/'+group)
