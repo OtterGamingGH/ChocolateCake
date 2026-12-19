@@ -319,14 +319,25 @@ void cc_cached_background(const uint32_t *pixels){
     glEnable(GL_BLEND);
 }
 
-void cc_title_background(const uint32_t *pixels){
-    glDisable(GL_BLEND);
+int cc_title_background(const uint32_t *pixels){
     if(!title){
         glGenTextures(1,&title);
+        if(!title)return 0;
         upload(title,960,544,pixels,GL_CLAMP_TO_EDGE);
+#ifdef __vita__
+        const int backed=vglGetTexDataPointer(GL_TEXTURE_2D)!=NULL;
+#else
+        GLint width=0,height=0;
+        glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&width);
+        glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_HEIGHT,&height);
+        const int backed=width==960 && height==544;
+#endif
+        if(!backed){glDeleteTextures(1,&title);title=0;return 0;}
     } else glBindTexture(GL_TEXTURE_2D,title);
+    glDisable(GL_BLEND);
     opaque_screen_quad();
     glEnable(GL_BLEND);
+    return 1;
 }
 
 static void solid_rect(float x,float y,float w,float h){

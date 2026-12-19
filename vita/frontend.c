@@ -27,16 +27,29 @@ static void copy_rows(uint32_t *dst,unsigned pitch,const uint32_t *src,unsigned 
     for(unsigned y=0;y<height;y++)memcpy(dst+y*pitch,src+y*width,width*sizeof(uint32_t));
 }
 
+// Title / Single Player default to a lazy fallback. The imported NGUI
+// path provides its own opaque background before emitting any widgets.
+static int pending_page=-1,pending_row;
 void cc_menu(int page,int row){
+    static int last_row=-1;
     preview_model=-1;
+    if(current_page>=0 && (page!=current_page ||
+       ((page==0||page==1) && row!=last_row)))cc_audio_play(CC_MENU);
+    current_page=page;
+    last_row=row;
+    menu_frame_ready=1;
+    pending_page=page==0||page==1?page:-1;
+    pending_row=row;
+}
+
+static void draw_pending_menu(void){
+    if(pending_page<0)return;
+    const int page=pending_page,row=pending_row;
+    pending_page=-1;
     CC_SCOPE(CC_GL);
-    static int cached=-1,row_count;
+    static int cached=-1,row_count,last_drawn_page=-1,last_drawn_row=-1;
     static int cover_ready=-1;
     menu_frame_ready=0;
-    if(page!=0 && page!=1){
-        if(current_page!=page)cc_audio_play(CC_MENU);
-        current_page=page;menu_frame_ready=1;return;
-    }
     if(cached!=page){
         cached=-1;
         char path[80];
@@ -58,17 +71,12 @@ void cc_menu(int page,int row){
     }
 
     menu_frame_ready=1;
-    static int last_row=-1;
-    int changed=page!=current_page || row!=last_row;
-    if(current_page>=0 && changed)cc_audio_play(CC_MENU);
-    last_row=row;
-    current_page=page;
-    
-    if(!changed){cc_cached_background(NULL);return;}
+    if(page==last_drawn_page && row==last_drawn_row){cc_cached_background(NULL);return;}
+    last_drawn_page=page;last_drawn_row=row;
     memcpy(menu_frame,surface,sizeof(menu_frame));
     if(row<0 || row>=row_count){
         cc_cached_background(menu_frame);
-        cc_present_ngui();
+        cc_swap();
         return;
     }
     copy_rows(menu_frame+CARD_Y*960+CARD_X,960,cards[row],CARD_W,CARD_H);
@@ -95,18 +103,21 @@ void cc_original_title(void){
             gzclose(f);
         }
     }
-    if(texture)cc_title_background(texture);
+    if(texture && cc_title_background(texture))pending_page=-1;
+    else draw_pending_menu();
 
 }
 
 void cc_ngui(const unsigned char *pixels,int width,int height,const float *xyuv,
              const unsigned char *tint,int count){
     CC_SCOPE(CC_GL);
+    draw_pending_menu();
     if(!menu_frame_ready)return;
     cc_widgets(pixels,width,height,xyuv,tint,count);
 }
 
 void cc_present_ngui(void){
+    draw_pending_menu();
     if(!menu_frame_ready)return;
     cc_swap();
 }
@@ -123,6 +134,7 @@ void cc_campaign(const unsigned char *ids,const uint32_t *colors,const int16_t *
     CC_SCOPE(CC_GL);
 
     menu_frame_ready=1;
+    pending_page=-1;
     current_page=6;
     
     cc_game_background(ids!=NULL);

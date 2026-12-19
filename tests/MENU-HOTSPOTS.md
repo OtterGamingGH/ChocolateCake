@@ -63,3 +63,24 @@ A quality-preserving next test is a bounded recently-used asset cache
 at the load boundary, holding model contents, texture filtering, shadows,
 and animation unchanged. Validate RAM/GPU memory and frame times on
 the target before changing defaults.
+
+## Background fix acceptance
+
+The native launcher's production path now defers the legacy draw until
+the first widget submission or presentation. A successfully backed
+opaque imported background cancels it. If the original is unavailable,
+the existing legacy surface is still drawn before widgets. This does
+not change the external data, save layout, or managed NGUI renderer.
+
+Compare separately built Linux AOT packages with the same data:
+
+```sh
+python3 tests/menu_hotspots_compare.py /old/package /new/package /new/results
+```
+
+The production path matched all 190 controlled Linux captures. A
+private same-size invalid original background also exercised the legacy
+fallback: all 11 captured Title/Single Player frames matched the old
+renderer when both had the same unavailable original background.
+The normal native Vita3K candidate reached the original title and
+matched the prior 960×544 title exactly.

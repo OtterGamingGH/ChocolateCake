@@ -12,7 +12,7 @@ void cc_original_title(void);
 void cc_video_quad(void);
 void cc_load_marks(const char *path);
 void cc_map_marks(const int16_t *markers,int count,int x,int y);
-void cc_title_background(const uint32_t *pixels);
+int cc_title_background(const uint32_t *pixels);
 void cc_cached_background(const uint32_t *pixels);
 void cc_background(const uint32_t *pixels);
 int cc_world_draw(const uint32_t *colors,int selected);
