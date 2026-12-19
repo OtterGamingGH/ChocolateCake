@@ -2,6 +2,7 @@
 #include "graphics.h"
 #include "profile.h"
 #include "platform.h"
+#include "terrain_light.h"
 #ifdef __vita__
 #include <vitaGL.h>
 #else
@@ -12,13 +13,26 @@
 #ifdef CC_OPEN_LAUNCH_SHADER
 #include "open_launch_draw.h"
 #endif
+#ifdef CC_OPEN_NGUI_SHADER
+#include "open_ngui.h"
+#endif
+#ifdef CC_OPEN_TERRAIN_SHADER
+#include "open_terrain.h"
+#endif
+#ifdef CC_OPEN_SOLID_SHADER
+#include "open_solid_draw.h"
+#endif
 #include <stdlib.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <zlib.h>
 
-struct batch { unsigned texture,country,count; GLuint buffer; };
+struct batch { unsigned texture,country,count; GLuint buffer;
+#ifdef CC_OPEN_TERRAIN_SHADER
+    struct cc_open_land land;
+#endif
+};
 static struct batch *batches;
 static GLuint *materials,canvas,widget,title;
 static int texture_id,texture_revision;
@@ -56,6 +70,9 @@ void cc_graphics_start(void){
     glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
     glGenTextures(1,&canvas);
     glGenTextures(1,&widget);
+#ifdef CC_OPEN_SOLID_SHADER
+    cc_open_solid_init(cc_status);
+#endif
 }
 
 static int read_exact(gzFile file,void *buf,unsigned bytes){
@@ -73,12 +90,13 @@ void cc_camera(float z,float x,float y,int clouds,float a,float b,float length){
     zoom_level=z;focus_x=x;focus_y=y;show_clouds=clouds;
     flow_a=a;flow_b=b;flow_period=length;
 }
-static void world_projection(void){
+static void world_projection(float *out){
     float tilt=.10f+(zoom_level-1)*.16f, slope=.000055f+.00020f*(zoom_level-1);
     float sx=zoom_level/480.f,sy=-zoom_level*cosf(tilt)/272.f;
     const float camera[]={sx,0,0,0, 0,sy,0,-slope,
         0,-zoom_level*sinf(tilt)*2.5f/272.f,.008f,.0018f,
         -sx*focus_x,-sy*focus_y,0,1+slope*focus_y};
+    if(out)memcpy(out,camera,sizeof(camera));
     glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadMatrixf(camera);
     glMatrixMode(GL_MODELVIEW);
 }
@@ -93,12 +111,19 @@ int cc_world_load(const char *path){
     gzFile file=gzopen(path,"rb");
     unsigned header[3],ntex=0,nbatch=0,loaded=0,total=0;
     if(!file)return 0;
+#ifdef CC_OPEN_TERRAIN_SHADER
+    int open_land=0;
+    unsigned land_vertices=0;
+#endif
     if(!read_exact(file,header,sizeof(header)) || memcmp(header,"CCM1",4))goto fail;
     ntex=header[1];nbatch=header[2];
     if(!ntex || ntex>32 || !nbatch || nbatch>2048)goto fail;
     materials=calloc(ntex,sizeof(*materials));
     batches=calloc(nbatch,sizeof(*batches));
     if(!materials || !batches)goto fail;
+#ifdef CC_OPEN_TERRAIN_SHADER
+    open_land=cc_open_land_ready(cc_status);
+#endif
     glGenTextures(ntex,materials);
     loaded=ntex;
     for(unsigned i=0;i<ntex;i++){
@@ -147,7 +172,22 @@ int cc_world_load(const char *path){
                     dest[5]=nx*factor;dest[6]=ny*factor;dest[7]=len>.00001f?nz*factor:-1.f;
                 }
             }
-            glBufferData(GL_ARRAY_BUFFER,b->count*32,lit,GL_STATIC_DRAW);free(lit);
+            glBufferData(GL_ARRAY_BUFFER,b->count*32,lit,GL_STATIC_DRAW);
+#ifdef CC_OPEN_TERRAIN_SHADER
+            // Do not let optional setup consume a stock buffer error.
+            if(glGetError()!=GL_NO_ERROR){free(lit);free(vertices);goto fail;}
+            if(open_land){
+                if(b->count>CC_OPEN_LAND_LIMIT-land_vertices ||
+                   !cc_open_land_prepare(&b->land,lit,b->count)){
+                    // Never leave an incomplete optional world or hold its budget.
+                    for(unsigned k=2;k<=i;k++)cc_open_land_free(&batches[k].land);
+                    cc_open_land_release_scratch();
+                    cc_status("Open terrain: mesh unavailable or exceeds budget; retaining stock path");
+                    open_land=0;
+                }else land_vertices+=b->count;
+            }
+#endif
+            free(lit);
         }else glBufferData(GL_ARRAY_BUFFER,bytes,vertices,GL_STATIC_DRAW);
         glBindBuffer(GL_ARRAY_BUFFER,0);
         free(vertices);
@@ -165,7 +205,15 @@ int cc_world_load(const char *path){
     batch_count=nbatch;
     return 1;
 fail:
-    if(batches)for(unsigned i=0;i<nbatch;i++)glDeleteBuffers(1,&batches[i].buffer);
+    if(batches)for(unsigned i=0;i<nbatch;i++){
+        glDeleteBuffers(1,&batches[i].buffer);
+#ifdef CC_OPEN_TERRAIN_SHADER
+        cc_open_land_free(&batches[i].land);
+#endif
+    }
+#ifdef CC_OPEN_TERRAIN_SHADER
+    cc_open_land_release_scratch();
+#endif
     if(loaded)glDeleteTextures(loaded,materials);
     free(batches);free(materials);batches=NULL;materials=NULL;
     gzclose(file);
@@ -276,8 +324,12 @@ void cc_title_background(const uint32_t *pixels){
 
 static void solid_rect(float x,float y,float w,float h){
     const float xy[]={x,y,x+w,y,x+w,y+h,x,y+h};
+    cc_profile_draw();
+#ifdef CC_OPEN_SOLID_SHADER
+    if(cc_open_solid_draw(xy))return;
+#endif
     glVertexPointer(2,GL_FLOAT,0,xy);
-    cc_profile_draw();glDrawArrays(GL_QUADS,0,4);
+    glDrawArrays(GL_QUADS,0,4);
 }
 static void solid_start(void){
     glDisable(GL_TEXTURE_2D);
@@ -389,7 +441,7 @@ void cc_map_marks(const int16_t *markers,int count,int x,int y){
     if(count>256)count=256;
     glEnable(GL_SCISSOR_TEST);
     glScissor(0,0,960,544);
-    world_projection();
+    world_projection(NULL);
     if(show_clouds && cloud_tex)draw_clouds();
     if(hub_sheet){
         int n=0;
@@ -442,37 +494,41 @@ void cc_map_marks(const int16_t *markers,int count,int x,int y){
     glDisable(GL_SCISSOR_TEST);solid_end();screen_projection();
 }
 
-static void draw_terrain(const uint32_t *colors,int selected,int sea){
+static void draw_terrain(const uint32_t *colors,int selected,int sea,const float *camera){
+#ifdef CC_OPEN_TERRAIN_SHADER
+    int open_land=!sea && batch_count>2 && batches[2].land.count && cc_open_land_begin(camera);
+#else
+    (void)camera;
+#endif
     glEnable(GL_SCISSOR_TEST);
     glScissor(0,0,960,544);
     glDisable(GL_BLEND);
     if(!sea){
-        const float sunlight[]={-.42f,-.48f,-.77f,0},diffuse[]={.38f,.37f,.35f,1},ambient[]={.87f,.87f,.88f,1};
-        glLightModelfv(GL_LIGHT_MODEL_AMBIENT,ambient);glLightfv(GL_LIGHT0,GL_POSITION,sunlight);
-        glLightfv(GL_LIGHT0,GL_DIFFUSE,diffuse);glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
+        glLightModelfv(GL_LIGHT_MODEL_AMBIENT,cc_land_ambient);glLightfv(GL_LIGHT0,GL_POSITION,cc_land_sun);
+        glLightfv(GL_LIGHT0,GL_DIFFUSE,cc_land_diffuse);glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
         glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);glEnableClientState(GL_NORMAL_ARRAY);
     }
     for(unsigned i=sea?0:2;i<(sea?2:batch_count);i++){
-        const struct batch *b=batches+i;
-        int infection=b->country?(int)(colors[b->country]&255)-56:0;
-        if(infection<0)infection=0;
-        if(infection>135)infection=135;
-        int focused=selected && b->country==(unsigned)selected;
+        struct batch *b=batches+i;
         int xeno=(colors[0]>>24)==0xfe;
         int ocean=xeno?(int)(colors[0]&255):0;
+        uint32_t tint=0;
         if(i==0)glColor4ub(204+ocean/5,204-ocean/6,209+ocean/12,255);
         else if(i==1){
             if(flow_count && flow_period>0 && ocean_tex){draw_flow();continue;}
             glEnable(GL_BLEND);glColor4ub(255,255,255,51);
-        } else if(b->country){
-            glDisable(GL_BLEND);
-            if(xeno)glColor4ub(245-infection/3,245-infection,focused?185:255,255);
-            else glColor4ub(252,252-infection,focused?199-infection:252-infection,255);
         } else {
-            glEnable(GL_BLEND);
-            glColor4ub(245,245,245,255);
+            if(b->country)glDisable(GL_BLEND);else glEnable(GL_BLEND);
+            tint=cc_land_tint(b->country,colors[b->country],selected,xeno);
+            glColor4ub(tint&255,(tint>>8)&255,(tint>>16)&255,255);
         }
         glBindTexture(GL_TEXTURE_2D,i==1 && ocean_tex?ocean_tex:materials[b->texture]);
+#ifdef CC_OPEN_TERRAIN_SHADER
+        if(open_land && cc_open_land_draw(&b->land,tint)){
+            cc_profile_draw();
+            continue;
+        }
+#endif
         glBindBuffer(GL_ARRAY_BUFFER,b->buffer);
         glVertexPointer(3,GL_FLOAT,sea?20:32,NULL);
         glTexCoordPointer(2,GL_FLOAT,sea?20:32,(void*)(3*sizeof(float)));
@@ -518,15 +574,16 @@ int cc_world_draw(const uint32_t *colors,int selected){
             glDeleteRenderbuffers(1,&depth);glDeleteFramebuffers(1,&target);glDeleteTextures(1,&texture);target=0;
         }
     }
-    world_projection();draw_terrain(colors,selected,1);
+    float camera[16];
+    world_projection(camera);draw_terrain(colors,selected,1,NULL);
     if(!target){
         glClear(GL_DEPTH_BUFFER_BIT);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);
-        draw_terrain(colors,selected,0);glDisable(GL_DEPTH_TEST);screen_projection();return 1;
+        draw_terrain(colors,selected,0,camera);glDisable(GL_DEPTH_TEST);screen_projection();return 1;
     }
     if(old_x!=focus_x || old_y!=focus_y || old_zoom!=zoom_level || previous_selection!=selected || memcmp(previous,colors,sizeof(previous))){
         glBindFramebuffer(GL_FRAMEBUFFER,target);
         glClearColor(0,0,0,0);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
-        glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);draw_terrain(colors,selected,0);glDisable(GL_DEPTH_TEST);
+        glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);draw_terrain(colors,selected,0,camera);glDisable(GL_DEPTH_TEST);
         glBindFramebuffer(GL_FRAMEBUFFER,0);
         old_x=focus_x;old_y=focus_y;old_zoom=zoom_level;
         previous_selection=selected;memcpy(previous,colors,sizeof(previous));
@@ -590,10 +647,22 @@ void cc_widgets(const unsigned char *pixels,int w,int h,const float *xyuv,const 
     }
 #endif
     bind_widget(pixels,w,h);
-    GLuint geometry=cc_ngui_geometry_lookup(texture_id,count,xyuv,rgba);
     // Sharedassets shader 1641 uses One, OneMinusSrcAlpha. Straight-alpha
     // sheets use the blend factors of 1638. Restore the default for the HUD.
     int premultiplied=(texture_revision & 0x40000000)!=0;
+#ifdef CC_OPEN_NGUI_SHADER
+    if(cc_open_ngui_ready(cc_status)){
+        if(premultiplied)glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
+        int submitted=cc_open_ngui_draw(xyuv,rgba,count);
+        if(premultiplied)ui_blend();
+        if(submitted){
+            cc_profile_draw();
+            cc_profile_ngui_geometry(0,(unsigned)count * (4u * sizeof(float) + 4u));
+            return;
+        }
+    }
+#endif
+    GLuint geometry=cc_ngui_geometry_lookup(texture_id,count,xyuv,rgba);
     if(premultiplied)glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
     cc_profile_draw();
     cc_profile_ngui_geometry(geometry,(unsigned)count * (4u * sizeof(float) + 4u));

@@ -19,13 +19,21 @@ if [[ ${CC_OPEN_NGUI_TEST:-0} == 1 ]]; then
     ngui="$repo/tests/shader_portability/ngui_tint"
     python3 "$ngui/embed_gxp.py" "$bin" "$out/pair.inc"
     arm-vita-eabi-gcc "${flags[@]}" -c "$ngui/draw_vita.c" -o "$out/main.o"
-else
+elif [[ ${CC_OPEN_SOLID_TEST:-0} != 1 ]]; then
     arm-vita-eabi-g++ -std=gnu++17 "${flags[@]}" -c "$repo/vita/open_launch_cache.cpp" -o "$out/cache.o"
     arm-vita-eabi-gcc "${flags[@]}" -c "$repo/vita/open_launch_draw.c" -o "$out/draw.o"
     extra=("$out/draw.o" "$out/cache.o" "$bin/libcc-open-vsc.a")
 fi
 if [[ $id == CCOPN0003 ]]; then
     :
+elif [[ ${CC_OPEN_SOLID_TEST:-0} == 1 ]]; then
+    id=CCOPN0005
+    title='ChocolateCake Open Solid Fixture'
+    extra=("$out/solid.o" "$out/graphics.o")
+    python3 "$repo/tools/prepare-open-solid.py" "$bin" "$out/open_solid.inc"
+    arm-vita-eabi-gcc "${flags[@]}" -c "$here/solid_vita.c" -o "$out/main.o"
+    arm-vita-eabi-gcc "${flags[@]}" -c "$repo/vita/open_solid_draw.c" -o "$out/solid.o"
+    arm-vita-eabi-gcc "${flags[@]}" -DCC_OPEN_SOLID_SHADER -c "$repo/vita/graphics.c" -o "$out/graphics.o"
 elif [[ ${CC_OPEN_RGBA_TEST:-0} == 1 || ${CC_OPEN_NV12_TEST:-0} == 1 ]]; then
     id=CCOPN0002
     title='ChocolateCake Open RGBA Fixture'

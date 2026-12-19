@@ -16,6 +16,9 @@ if [[ ${CC_OPEN_NGUI_TEST:-0} == 1 ]]; then
 elif [[ ${CC_OPEN_NV12_TEST:-0} == 1 ]]; then
     id=CCOPN0004
     expected=CC_OPEN_NV12_RUNTIME_PASS
+elif [[ ${CC_OPEN_SOLID_TEST:-0} == 1 ]]; then
+    id=CCOPN0005
+    expected=CC_OPEN_SOLID_RUNTIME_PASS
 elif [[ ${CC_OPEN_RGBA_TEST:-0} == 1 ]]; then
     id=CCOPN0002
     expected=CC_OPEN_RGBA_ROUTES_PASS
@@ -41,6 +44,9 @@ invoke(){
     if [[ $id == CCOPN0002 || $id == CCOPN0004 ]]; then
         grep -xq 'Open launch shader: GXM program ready' "$base/$label.log"
     fi
+    if [[ $id == CCOPN0005 ]]; then
+        grep -xq 'Open solid shader: GXM program ready' "$base/$label.log"
+    fi
     grep -Fq 'The app exited with code 0' "$base/$label-emulator.log"
     if grep -Ei 'Unhandled SIG|Unhandled access' "$base/$label-emulator.log"; then return 1;fi
 }
@@ -49,6 +55,8 @@ if [[ $id == CCOPN0003 ]]; then
     exit 0
 elif [[ $id == CCOPN0004 ]]; then
     invoke nv12
+elif [[ $id == CCOPN0005 ]]; then
+    invoke solid
     exit 0
 fi
 invoke cold

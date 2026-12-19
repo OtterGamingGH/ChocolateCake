@@ -13,6 +13,8 @@ shark_license=$(realpath "$VITASHARK_LICENSE")
 test -r "$shark_license" && test -s "$shark_license" || { echo "Unreadable vitaShaRK license" >&2; exit 1; }
 export PATH="$VITASDK/bin:$PATH"
 common="$VITASDK/share/gcc-arm-vita-eabi/samples/common"
+open_solid=${CC_OPEN_SOLID_GXP:-}
+if [[ -n "$open_solid" ]]; then open_solid=$(realpath "$open_solid"); fi
 build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT
 cd "$build"
@@ -44,6 +46,11 @@ if [[ -n ${CC_OPEN_LAUNCH_INPUTS:-} ]]; then
   cp "$open_launch/LICENSE.open-shacccg" "$stage/licenses/open-shacccg-LICENSE"
   open_launch_lib=("$open_launch/libcc-open-vsc.a")
 fi
+if [[ -n "$open_solid" ]]; then
+    test -s "$open_solid/LICENSE.open-shacccg"
+    cp "$open_solid/LICENSE.open-shacccg" "$stage/licenses/open-shacccg-LICENSE"
+    python3 "$here/../tools/prepare-open-solid.py" "$open_solid" "$build/open_solid.inc"
+fi
 python3 "$here/../tools/trophy_pack.py" "$stage"
 version=$(python3 "$here/../tools/vita_package.py" "$stage" "$build")
 flags=(-DCC_PACK_VERSION=\"$version\" -I"$stage/vita-compact" -DCC_RADICAL -DCC_REQUIRE_CAPUNLOCKER="${CC_REQUIRE_CAPUNLOCKER:-1}" -I"$build" -O2 -fno-short-enums -ffunction-sections -fdata-sections -I"$inc" -I"$common" -I"$stage")
@@ -53,6 +60,24 @@ if [[ -n "$open_launch" ]]; then
   if [[ ${CC_OPEN_NV12:-0} == 1 ]]; then flags+=(-DCC_OPEN_NV12_SHADER); fi
   arm-vita-eabi-gcc "${flags[@]}" -c "$here/open_launch_draw.c" -o open_launch_draw.o
   arm-vita-eabi-g++ -std=gnu++17 "${flags[@]}" -c "$here/open_launch_cache.cpp" -o open_launch_cache.o
+fi
+if [[ ${CC_OPEN_TERRAIN:-0} == 1 && -z ${CC_OPEN_NGUI_INPUTS:-} ]]; then
+  echo "CC_OPEN_TERRAIN=1 requires CC_OPEN_NGUI_INPUTS" >&2
+  exit 1
+fi
+if [[ -n ${CC_OPEN_NGUI_INPUTS:-} ]]; then
+  ngui=$(realpath "$CC_OPEN_NGUI_INPUTS")
+  python3 "$here/../tests/shader_portability/ngui_tint/embed_gxp.py" "$ngui" open_ngui_pair.inc
+  flags+=(-DCC_OPEN_NGUI_SHADER)
+  arm-vita-eabi-gcc "${flags[@]}" -c "$here/open_ngui.c" -o open_ngui.o
+  if [[ ${CC_OPEN_TERRAIN:-0} == 1 ]]; then
+    flags+=(-DCC_OPEN_TERRAIN_SHADER)
+    arm-vita-eabi-gcc "${flags[@]}" -c "$here/open_terrain.c" -o open_terrain.o
+  fi
+fi
+if [[ -n "$open_solid" ]]; then
+    flags+=(-DCC_OPEN_SOLID_SHADER)
+    arm-vita-eabi-gcc "${flags[@]}" -c "$here/open_solid_draw.c" -o open_solid_draw.o
 fi
 for file in "$here/check_data.c" "$here/intro.c" "$here/trophies.c" "$here/profile.c" "$common/debugScreen.c" "$here/main.c" "$here/name_input.c" "$here/frontend.c" "$here/runtime.c" "$here/menu_assets.c" "$here/graphics.c" "$here/audio.c" "$here/font.c"; do
   arm-vita-eabi-gcc "${flags[@]}" -c "$file" -o "$(basename "$file").o"
