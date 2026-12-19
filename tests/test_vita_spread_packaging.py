@@ -80,3 +80,16 @@ class SpreadPackaging(TestCase):
             self.assertEqual(archive.read('Evolved/files.sha256'),manifest)
             self.assertEqual(archive.read('Evolved/Content/pack.id'),package.pack_id(manifest))
             self.assertNotIn('Evolved/Content/'+package.SPREAD_DOTS,archive.namelist())
+
+    def test_open_decoder_requires_separate_app_local_notices(self):
+        module=self.stage/package.OPEN_CODEC
+        module.parent.mkdir()
+        module.write_bytes(b'SCE\0fixture')
+        with self.assertRaises(ValueError):
+            package.launcher_entries(self.stage)
+        for notice in package.OPEN_CODEC_NOTICES:
+            (self.stage/notice).write_bytes(b'test notice')
+        self.assertEqual(package.launcher_entries(self.stage)[package.OPEN_CODEC], module)
+        module.write_bytes(b'invalid')
+        with self.assertRaises(ValueError):
+            package.launcher_entries(self.stage)

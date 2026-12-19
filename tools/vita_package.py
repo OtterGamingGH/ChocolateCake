@@ -11,6 +11,8 @@ VITA_FILES=('eboot.bin','sce_sys/param.sfo','sce_sys/icon0.png','sce_sys/pic0.pn
             'sce_sys/livearea/contents/template.xml','sce_sys/livearea/contents/bg0.png',
             'sce_sys/livearea/contents/startup.png','sce_sys/trophy/CHOC00001_01/TROPHY.TRP','sce_sys/trophy/CHOC00001_02/TROPHY.TRP')
 
+OPEN_CODEC = 'modules/open_intro_codec.suprx'
+OPEN_CODEC_NOTICES = ('LICENSE-FFmpeg-LGPL-2.1.txt','NOTICE-FFmpeg.txt')
 SPREAD_DOTS = 'media/spread-dots.bin'
 SPREAD_DOTS_HEAD = struct.Struct('<4s3f256f')
 SPREAD_DOTS_PALETTES = SPREAD_DOTS_HEAD.size + 128*64*4
@@ -39,6 +41,22 @@ def optional_launch_media(stage):
         raise ValueError('Invalid staged spread sprite file')
     validate_spread_dots(spread.read_bytes())
     return {SPREAD_DOTS: spread}
+
+def launcher_entries(stage):
+    entries={name:stage/name for name in VITA_FILES}
+    entries.update(optional_launch_media(stage))
+    module=stage/OPEN_CODEC
+    if module.exists() or module.is_symlink():
+        for name in (OPEN_CODEC,*OPEN_CODEC_NOTICES):
+            path=stage/name
+            if (path.is_symlink() or not path.is_file() or
+                not 0 < path.stat().st_size < 4*1024*1024):
+                raise ValueError('Missing or invalid app-local decoder component '+name)
+            entries[name]=path
+        with module.open('rb') as binary:
+            if binary.read(4)!=b'SCE\0':
+                raise ValueError('Invalid app-local decoder binary')
+    return entries
 
 def sha(path):
     with path.open('rb') as f:
@@ -115,7 +133,7 @@ def check_sfo(raw):
     print('SFO verified',fields['TITLE'],fields['STITLE'],fields['TITLE_ID'],fields['APP_VER'])
 
 def package(stage,build,vpk,data):
-    package_media=optional_launch_media(stage)
+    launcher=launcher_entries(stage)
     files=content(stage)
     man=manifest(files)
     if (build/'cc_data_list.h').read_text()!=header(files,man):
@@ -128,16 +146,15 @@ def package(stage,build,vpk,data):
     with tempfile.TemporaryDirectory(dir=vpk.parent) as vd, tempfile.TemporaryDirectory(dir=data.parent) as dd:
         vp,dp=Path(vd)/'launcher.vpk',Path(dd)/'data.zip'
         with zipfile.ZipFile(vp,'w',zipfile.ZIP_DEFLATED) as z:
-            for name in VITA_FILES:z.write(stage/name,name)
-            for name,src in package_media.items():z.write(src,name)
+            for name,src in launcher.items():z.write(src,name)
         with zipfile.ZipFile(dp,'w',zipfile.ZIP_DEFLATED,compresslevel=4) as z:
             for name,src in files.items():z.write(src,'Evolved/'+name)
             z.writestr('Evolved/Content/pack.id',pack_id(man))
             z.writestr('Evolved/files.sha256',man)
         with zipfile.ZipFile(vp) as z:
-            if z.testzip() or sorted(z.namelist())!=sorted([*VITA_FILES,*package_media]):raise ValueError('Invalid VPK')
-            for name,src in package_media.items():
-                if z.read(name)!=src.read_bytes():raise ValueError('Mismatched VPK media '+name)
+            if z.testzip() or sorted(z.namelist())!=sorted(launcher):raise ValueError('Invalid VPK')
+            for name in set(launcher)-set(VITA_FILES):
+                if z.read(name)!=launcher[name].read_bytes():raise ValueError('Mismatched VPK media '+name)
         with zipfile.ZipFile(dp) as z:
             if z.read('Evolved/files.sha256')!=man or z.read('Evolved/Content/pack.id')!=pack_id(man):
                 raise ValueError('Manifest mismatch')

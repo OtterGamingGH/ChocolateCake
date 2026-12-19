@@ -85,6 +85,9 @@ static void movie_error(const char *step,int code){
     char msg[100];
     snprintf(msg,sizeof(msg),"Intro: %s failed 0x%08x",step,(unsigned)code);cc_status(msg);
 }
+#ifdef CC_SOFTWARE_INTRO
+extern void cc_open_intro(void);
+#endif
 void cc_intro(void){
     static const char source[]=CC_MEDIA "/intro.mp4";
     SceIoStat file;
@@ -96,8 +99,15 @@ void cc_intro(void){
     cc_status(diagnostic);
     int loaded=sceSysmoduleIsLoaded(SCE_SYSMODULE_AVPLAYER)==SCE_SYSMODULE_LOADED;
     rc=loaded?0:sceSysmoduleLoadModule(SCE_SYSMODULE_AVPLAYER);
-    if(rc<0){movie_error("AVPlayer module",rc);return;}
+    if(rc<0){
+        movie_error("AVPlayer module",rc);
+#ifdef CC_SOFTWARE_INTRO
+        cc_open_intro();
+#endif
+        return;
+    }
     MovieAlloc alloc={0};
+    unsigned seen=0,skip=0;
     SceAvPlayerInitData init={0};
     init.memoryReplacement.objectPointer=&alloc;
     init.memoryReplacement.allocate=allocate;init.memoryReplacement.deallocate=release;
@@ -119,7 +129,6 @@ void cc_intro(void){
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
     uint64_t start=sceKernelGetProcessTimeWide(),last=start;
-    unsigned seen=0,skip=0;
     const unsigned buttons=SCE_CTRL_CROSS|SCE_CTRL_START;
     CcIntroInput input={0};
     SceCtrlData pad={0};
@@ -172,4 +181,7 @@ unload:
         __atomic_load_n(&alloc.generic_failures,__ATOMIC_RELAXED));
     cc_status(diagnostic);
     if(!loaded)sceSysmoduleUnloadModule(SCE_SYSMODULE_AVPLAYER);
+#ifdef CC_SOFTWARE_INTRO
+    if(!seen && !skip)cc_open_intro();
+#endif
 }

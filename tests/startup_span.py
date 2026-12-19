@@ -29,7 +29,8 @@ def main():
     runtime = (args.capture/'runtime.log').read_text(errors='replace')
     if 'Title presented. Waiting for input.' not in runtime:
         raise ValueError('The normal title was not presented')
-    if 'Intro: AVPlayer module failed' not in runtime or 'Intro: first video frame submitted' in runtime:
+    if ('Intro: AVPlayer module failed' not in runtime or
+        any(marker in runtime for marker in ('Intro: first video frame submitted', 'Open intro: first frame submitted'))):
         raise ValueError('No-video startup check requires confirmed unavailable decoder')
     art = np.asarray(Image.open(args.pic0).convert('RGB'), dtype=np.int16)
     pictures = {}

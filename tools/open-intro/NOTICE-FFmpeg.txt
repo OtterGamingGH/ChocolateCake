@@ -1,0 +1,14 @@
+ChocolateCake's replaceable open intro decoder uses FFmpeg n7.1.6 under
+the GNU Lesser General Public License, version 2.1 or later. FFmpeg is an
+independent project: https://ffmpeg.org/.
+
+The exact source revision is bfc1195a2bc9b3d88cd4d1fddfb23193a6ef08ee.
+The paired corresponding source archive is
+ChocolateCake-FFmpeg-n7.1.6-source.tar.gz. It includes the source used
+for this module, the applied patch and the module adapter/build recipe.
+The notices and license do not cover the original game or its media.
+
+The launcher loads the module at modules/open_intro_codec.suprx only if
+its native movie player cannot submit any video frames. The module may
+be omitted or replaced with a rebuild of the same interface without
+relinking ChocolateCake. It is not a Sony firmware or shader module.

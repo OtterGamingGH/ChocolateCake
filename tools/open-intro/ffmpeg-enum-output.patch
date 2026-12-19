@@ -1,0 +1,25 @@
+diff --git a/libavutil/opt.c b/libavutil/opt.c
+index d592c3e..8adfc88 100644
+--- a/libavutil/opt.c
++++ b/libavutil/opt.c
+@@ -1301,12 +1301,18 @@ static int get_format(void *obj, const char *name, int search_flags, int *out_fm
+
+ int av_opt_get_pixel_fmt(void *obj, const char *name, int search_flags, enum AVPixelFormat *out_fmt)
+ {
+-    return get_format(obj, name, search_flags, out_fmt, AV_OPT_TYPE_PIXEL_FMT, "pixel");
++    int fmt;
++    int rc = get_format(obj, name, search_flags, &fmt, AV_OPT_TYPE_PIXEL_FMT, "pixel");
++    if (rc >= 0) *out_fmt = fmt;
++    return rc;
+ }
+
+ int av_opt_get_sample_fmt(void *obj, const char *name, int search_flags, enum AVSampleFormat *out_fmt)
+ {
+-    return get_format(obj, name, search_flags, out_fmt, AV_OPT_TYPE_SAMPLE_FMT, "sample");
++    int fmt;
++    int rc = get_format(obj, name, search_flags, &fmt, AV_OPT_TYPE_SAMPLE_FMT, "sample");
++    if (rc >= 0) *out_fmt = fmt;
++    return rc;
+ }
+
+ int av_opt_get_chlayout(void *obj, const char *name, int search_flags, AVChannelLayout *cl)

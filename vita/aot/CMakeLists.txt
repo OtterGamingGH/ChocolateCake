@@ -100,6 +100,11 @@ target_link_libraries(cake-aot-vita -Wl,--start-group cake_generated dn2cpp_vita
     SceAppUtil_stub SceNpTrophy_stub SceAvPlayer_stub SceAudio_stub ScePgf_stub ScePower_stub
     SceNet_stub SceNetCtl_stub stdc++ m ${RADICAL_DN2CPP_SYSTEM_LIBS} -Wl,--end-group)
 
+# The backend is app-local and dynamically loaded only on a native intro
+# failure. The default executable works without the separately built codec.
+target_sources(cake-aot-vita PRIVATE "${VITA_DIR}/open_intro_vita.c")
+target_compile_definitions(cake-aot-vita PRIVATE CC_SOFTWARE_INTRO=1)
+
 # Same opt-in launch-only compiler as the Mono build. It does not replace
 # vitaGL's SDK runtime compiler or change the game prerequisite.
 set(CC_OPEN_LAUNCH_INPUTS "" CACHE PATH "Prepared open launch shader inputs, optional")

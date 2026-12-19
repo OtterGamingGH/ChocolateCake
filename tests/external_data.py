@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import hashlib, subprocess, argparse, os, struct, sys, zlib
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
-from vita_package import VITA_FILES, SPREAD_DOTS, validate_spread_dots
+from vita_package import VITA_FILES, OPEN_CODEC, OPEN_CODEC_NOTICES, SPREAD_DOTS, validate_spread_dots
 
 def check(ok,what):
     if not ok: raise RuntimeError(what)
@@ -30,6 +30,13 @@ def verify(vpk,data):
             license_path=Path(__file__).resolve().parents[1]/'vita/dn2cpp-PAL-LICENSE'
             check(z.read('LICENSE-DN2CPP-PAL.txt')==license_path.read_bytes(),'Unexpected PAL license')
             expected.append('LICENSE-DN2CPP-PAL.txt')
+        if OPEN_CODEC in z.namelist():
+            check(z.read(OPEN_CODEC)[:4]==b'SCE\0','Invalid app-local open video decoder')
+            for name in OPEN_CODEC_NOTICES:
+                notice=z.read(name)
+                check(b'FFmpeg' in notice or b'GNU LESSER GENERAL PUBLIC LICENSE' in notice,
+                      'Missing open decoder licensing notice')
+            expected.extend((OPEN_CODEC,*OPEN_CODEC_NOTICES))
         if SPREAD_DOTS in z.namelist():
             validate_spread_dots(z.read(SPREAD_DOTS))
             expected.append(SPREAD_DOTS)
