@@ -18,7 +18,7 @@ ChocolateCake builds on the work and project originally published by **OtterGami
 
 We want to preserve the history of this project and recognize the work that made further development possible. If you fork, adapt, or build on this repository, **please keep the original attribution to OtterGamingGH visible** and include a link to the upstream project in your README or project credits. Please also credit any other contributors for the work they add.
 
-This is a request to preserve proper project history and recognition; it does not replace or change any applicable software license or third-party notice. See the legal notes below and retain the notices that accompany the code.
+This is a request to preserve proper project history and recognition; it does not replace or change any applicable software license or third-party notice. See [LICENSING.md](LICENSING.md) and retain the notices that accompany the code.
 
 ## Start here
 
@@ -29,8 +29,9 @@ New to the project? Read these in order:
 3. [Build and contributor guide](AGENTS.md) — required tools, environment variables and build commands.
 4. [Code quality standards](CODE-QUALITY.md) — formatting, spacing, comments, logging colors and rules for human and AI contributors.
 5. [Repository audit](CODE-AUDIT.md) — findings, risks, review scope and completion criteria.
-6. [Debugging guide](DEBUGGING.md) — searchable tags, log levels and how to report a problem.
-7. [Physical Vita test checklist](HARDWARE.md) — checks that an emulator cannot replace.
+6. [Licensing and attribution](LICENSING.md) — current license scope, third-party notices and what must be confirmed before adding a root license.
+7. [Debugging guide](DEBUGGING.md) — searchable tags, log levels and how to report a problem.
+8. [Physical Vita test checklist](HARDWARE.md) — checks that an emulator cannot replace.
 
 ## What ChocolateCake does
 
@@ -105,4 +106,4 @@ A successful boot is only one milestone. Our real target is a complete, stable, 
 
 *Plague Inc: Evolved* and its original assets belong to their respective rights holders. This repository does not include the original game data or binaries. Do not redistribute proprietary game files.
 
-Retain all third-party license files and notices when copying or modifying their corresponding components. In particular, preserve the existing notices in the repository. The current source snapshot does not assign a new project-wide license; do not assume that the absence of a top-level license grants permission to reuse all code. Check the upstream repository's terms and the applicable component licenses before redistributing code.
+Retain all third-party license files and notices when copying or modifying their corresponding components. In particular, preserve the existing notices in the repository. The current source snapshot does not assign a new project-wide license; do not assume that the absence of a top-level license grants permission to reuse all code. See [LICENSING.md](LICENSING.md) for the current status and the steps required before adding a project-wide license.
