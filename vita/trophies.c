@@ -2,6 +2,7 @@
 #include "trophy_queue.h"
 #ifndef CC_TROPHY_MOCK
 #include <vitaGL.h>
+#include "graphics.h"
 #include <psp2/common_dialog.h>
 #include <psp2/np/common.h>
 #include <psp2/sysmodule.h>
@@ -117,6 +118,10 @@ static int setup(int context){
     SceCommonDialogStatus status;
     int aborted=0;
     while((status=sceNpTrophySetupDialogGetStatus())==SCE_COMMON_DIALOG_STATUS_RUNNING){
+        // This dialog advances the same swap chain as the game. Paint the
+        // approved startup art on each new target before the system overlays
+        // the dialog; the previously displayed target is not the next one.
+        cc_launch_draw();
         vglSwapBuffers(GL_TRUE);
         uint64_t elapsed=sceKernelGetProcessTimeWide()-start;
         if(elapsed>30000000 && !aborted){sceNpTrophySetupDialogAbort();aborted=1;}

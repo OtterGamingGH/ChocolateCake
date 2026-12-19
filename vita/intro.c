@@ -1,5 +1,6 @@
 #include "cc_paths.h"
 #include "graphics.h"
+#include "intro_input.h"
 #include "platform.h"
 #include <vitaGL.h>
 #include <psp2/avplayer.h>
@@ -14,15 +15,38 @@
 #include <stdio.h>
 #include <string.h>
 
-static void *allocate(void *arg,uint32_t align,uint32_t bytes){(void)arg;return memalign(align,bytes);}
+typedef struct {
+    unsigned generic_failures, frame_requests, frame_failures;
+    int first_frame_error;
+} MovieAlloc;
+
+static void *allocate(void *arg,uint32_t align,uint32_t bytes){
+    MovieAlloc *alloc=arg;
+    void *p=memalign(align,bytes);
+    if(!p)__atomic_add_fetch(&alloc->generic_failures,1,__ATOMIC_RELAXED);
+    return p;
+}
 static void release(void *arg,void *p){(void)arg;free(p);}
 static void *frame_alloc(void *arg,uint32_t align,uint32_t bytes){
-    (void)arg;(void)align;
-    uint32_t size=(bytes+0xfffff)&~0xfffff;
-    SceUID id=sceKernelAllocMemBlock("CakeMovie",SCE_KERNEL_MEMBLOCK_TYPE_USER_MAIN_PHYCONT_NC_RW,size,NULL);
-    void *p=NULL;
-    if(id>=0 && (sceKernelGetMemBlockBase(id,&p)<0 || sceGxmMapMemory(p,size,SCE_GXM_MEMORY_ATTRIB_RW)<0)){sceKernelFreeMemBlock(id);p=NULL;}
-    return p;
+    MovieAlloc *alloc=arg;
+    __atomic_add_fetch(&alloc->frame_requests,1,__ATOMIC_RELAXED);
+    int rc=-1;
+    if(bytes && bytes<=0x00800000u && align<=0x00100000u && !(align&(align-1))){
+        uint32_t size=(bytes+0xfffff)&~0xfffff;
+        SceUID id=sceKernelAllocMemBlock("CakeMovie",SCE_KERNEL_MEMBLOCK_TYPE_USER_MAIN_PHYCONT_NC_RW,size,NULL);
+        if(id>=0){
+            void *p=NULL;
+            rc=sceKernelGetMemBlockBase(id,&p);
+            if(rc>=0 && (!p || (align && ((uintptr_t)p&(align-1)))))rc=-1;
+            if(rc>=0)rc=sceGxmMapMemory(p,size,SCE_GXM_MEMORY_ATTRIB_RW);
+            if(rc>=0)return p;
+            sceKernelFreeMemBlock(id);
+        }else rc=id;
+    }
+    int none=0;
+    __atomic_compare_exchange_n(&alloc->first_frame_error,&none,rc,0,__ATOMIC_RELAXED,__ATOMIC_RELAXED);
+    __atomic_add_fetch(&alloc->frame_failures,1,__ATOMIC_RELAXED);
+    return NULL;
 }
 static void frame_free(void *arg,void *p){
     (void)arg;if(p){sceGxmUnmapMemory(p);sceKernelFreeMemBlock(sceKernelFindMemBlockByAddr(p,0));}
@@ -73,7 +97,9 @@ void cc_intro(void){
     int loaded=sceSysmoduleIsLoaded(SCE_SYSMODULE_AVPLAYER)==SCE_SYSMODULE_LOADED;
     rc=loaded?0:sceSysmoduleLoadModule(SCE_SYSMODULE_AVPLAYER);
     if(rc<0){movie_error("AVPlayer module",rc);return;}
+    MovieAlloc alloc={0};
     SceAvPlayerInitData init={0};
+    init.memoryReplacement.objectPointer=&alloc;
     init.memoryReplacement.allocate=allocate;init.memoryReplacement.deallocate=release;
     init.memoryReplacement.allocateTexture=frame_alloc;init.memoryReplacement.deallocateTexture=frame_free;
     init.autoStart=1;init.basePriority=0xa0;init.numOutputVideoFrameBuffers=3;
@@ -94,18 +120,20 @@ void cc_intro(void){
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
     uint64_t start=sceKernelGetProcessTimeWide(),last=start;
     unsigned seen=0,skip=0;
-    const unsigned buttons=SCE_CTRL_CROSS|SCE_CTRL_SQUARE|SCE_CTRL_TRIANGLE|SCE_CTRL_CIRCLE|
-        SCE_CTRL_START|SCE_CTRL_SELECT|SCE_CTRL_LTRIGGER|SCE_CTRL_RTRIGGER|
-        SCE_CTRL_UP|SCE_CTRL_DOWN|SCE_CTRL_LEFT|SCE_CTRL_RIGHT;
-    SceCtrlData pad={0};sceCtrlPeekBufferPositive(0,&pad,1);
-    unsigned old=pad.buttons;
+    const unsigned buttons=SCE_CTRL_CROSS|SCE_CTRL_START;
+    CcIntroInput input={0};
+    SceCtrlData pad={0};
     cc_status("Intro: playing " CC_MEDIA "/intro.mp4");
     for(;;){
         uint64_t now=sceKernelGetProcessTimeWide();
-        if(now-last>5000000 || now-start>110000000){cc_status(seen?"Intro: decoder stalled":"Intro: no video frame before deadline");break;}
-        sceCtrlPeekBufferPositive(0,&pad,1);
-        if(pad.buttons&~old&buttons){skip=1;break;}
-        old=pad.buttons;
+        // Slow removable media can take longer to deliver the first frame
+        // than a healthy decoder takes between subsequent frames.
+        if(now-last>(seen?5000000:10000000) || now-start>115000000){
+            cc_status(seen?"Intro: decoder stalled":"Intro: no video frame before deadline");break;
+        }
+        if(sceCtrlPeekBufferPositive(0,&pad,1)>0 && cc_intro_skip(&input,now,pad.buttons&buttons)){
+            skip=1;break;
+        }
         if(th<0){SceAvPlayerFrameInfo drop;sceAvPlayerGetAudioData(player,&drop);}
         SceAvPlayerFrameInfo frame={0};
         if(sceAvPlayerGetVideoData(player,&frame)){
@@ -121,7 +149,7 @@ void cc_intro(void){
                 snprintf(diagnostic,sizeof(diagnostic),"Intro: first video frame submitted %ux%u",w,h);
                 cc_status(diagnostic);
             }
-            last=now;seen++;
+            last=sceKernelGetProcessTimeWide();seen++;
         }else if(seen && !sceAvPlayerIsActive(player))break;
         else sceKernelDelayThread(1000);
     }
@@ -130,9 +158,18 @@ void cc_intro(void){
         sceKernelWaitThreadEnd(th,NULL,NULL);sceKernelDeleteThread(th);
     }
     glFinish();glDeleteTextures(1,&texture);sceAvPlayerStop(player);
-    char summary[96];snprintf(summary,sizeof(summary),"Intro: %u frames%s",seen,skip?" (skipped)":"");cc_status(summary);
+    char summary[116];
+    snprintf(summary,sizeof(summary),"Intro: %u frames%s, elapsed %llu ms",seen,skip?" (skipped)":"",
+        (unsigned long long)((sceKernelGetProcessTimeWide()-start)/1000));
+    cc_status(summary);
 close:
     sceAvPlayerClose(player);
 unload:
+    snprintf(diagnostic,sizeof(diagnostic),"Intro: frame allocations %u, failures %u, frame error 0x%08x, generic failures %u",
+        __atomic_load_n(&alloc.frame_requests,__ATOMIC_RELAXED),
+        __atomic_load_n(&alloc.frame_failures,__ATOMIC_RELAXED),
+        (unsigned)__atomic_load_n(&alloc.first_frame_error,__ATOMIC_RELAXED),
+        __atomic_load_n(&alloc.generic_failures,__ATOMIC_RELAXED));
+    cc_status(diagnostic);
     if(!loaded)sceSysmoduleUnloadModule(SCE_SYSMODULE_AVPLAYER);
 }

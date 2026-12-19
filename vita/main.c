@@ -75,6 +75,7 @@ static void front_input(void){
     }else if(front_down){tapped=1;front_down=0;}
 }
 #include "diagnostics.inc"
+#include "startup_display.inc"
 static float axis(unsigned v){
     int raw=(int)v-128;
     if(abs(raw)<18)return 0;
@@ -82,9 +83,9 @@ static float axis(unsigned v){
 }
 static unsigned held_at_intro_end;
 int cc_play_intro(void){
-    // The title has populated the texture and glyph caches, but has not swapped.
+    // The native intro finished before the managed scene and assets loaded.
+    // The prepared title has not swapped yet.
     glFinish();
-    log_line("Title cached. Starting intro.");cc_intro();
     SceCtrlData pad={0};
     sceCtrlPeekBufferPositive(0,&pad,1);
     held_at_intro_end=pad.buttons;
@@ -93,6 +94,10 @@ int cc_play_intro(void){
     return 0;
 }
 int cc_poll(void){
+    if(startup_block>=0){
+        static unsigned attempts;
+        if(attempts++<3)startup_display_release();
+    }
     sceDisplayWaitVblankStart();
     CC_SCOPE(CC_UPDATE);
     frame_sample();
@@ -180,11 +185,19 @@ int main(void){
     SceCommonDialogConfigParam config;
     sceCommonDialogConfigParamInit(&config);
     sceCommonDialogSetConfigParam(&config);
+    int scanout=startup_display_begin();
+    if(scanout)log_line("pic0 staged on startup display");
     log_line("begin vitaGL");cc_graphics_start();log_line("ready vitaGL");
-    if(cc_launch_prepare() && cc_launch_draw()){cc_swap();log_line("pic0 loaded");}
-    else log_line("pic0 cache unavailable");
+    if(cc_launch_prepare()){
+        if(!scanout && cc_launch_draw())cc_swap();
+        log_line("pic0 loaded");
+    }else if(!scanout)log_line("pic0 cache unavailable");
     cc_prepare_programs();
     log_line("begin trophies");cc_trophies_start();log_line("ready trophies");
+    sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
+    memory_sample("before-intro");
+    log_line("Starting intro before world and managed scene loads.");
+    cc_intro();
 
 #ifdef CC_AOT
     log_line("Starting Radical input and the experimental AOT player");
@@ -195,7 +208,6 @@ int main(void){
         front_panel.maxAaX>front_panel.minAaX && front_panel.maxAaY>front_panel.minAaY &&
         sceTouchSetSamplingState(SCE_TOUCH_PORT_FRONT,SCE_TOUCH_SAMPLING_STATE_START)>=0;
     log_line(cc_world_load(CC_MEDIA "/world.gz")?"Loaded original world mesh.":"World mesh unavailable. Using country outlines.");
-    sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
 #ifdef CC_AOT
     SceKernelThreadInfo thread={0};
     thread.size=sizeof(thread);
