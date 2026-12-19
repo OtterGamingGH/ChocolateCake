@@ -1,0 +1,111 @@
+--- a/src/backend/typed_ir.cpp
++++ b/src/backend/typed_ir.cpp
+@@ -3389,6 +3389,41 @@
+         }
+     }
+
++    if (root_def->opcode()==TypedOpcode::FloatBinary &&
++        root_def->subop()==static_cast<uint8_t>(TypedFloatOp::Mul) &&
++        root.type()==TypedType::F32x4 && uniforms.empty() &&
++        samplers.size()==1 && samplers[0]->index==0 && inputs.size()==2 &&
++        std::all_of(instructions.begin(),instructions.end(),[](const TypedInstruction &instruction) {
++            switch (instruction.opcode()) {
++            case TypedOpcode::Input:
++            case TypedOpcode::Sampler:
++            case TypedOpcode::Sample2D:
++            case TypedOpcode::FloatBinary:
++            case TypedOpcode::StoreOutput:
++                return true;
++            default:
++                return false;
++            }
++        }) &&
++        store->aux<resources.size() && resources[store->aux].kind==TypedResourceKind::Output &&
++        resources[store->aux].index==0 && resources[store->aux].type==TypedType::F32x4) {
++        auto texture_varying_shape=[&](TypedValue texel, TypedValue tint) -> bool {
++            const auto *sample=definition(texel);
++            const auto *color=resource_for_value(tint);
++            if (!sample || sample->opcode()!=TypedOpcode::Sample2D ||
++                !color || color->kind!=TypedResourceKind::Input || color->type!=TypedType::F32x4 ||
++                color->semantic!=TypedSemantic::Color || color->semantic_index!=0) return false;
++            const auto *coord=resource_for_value(sample->src1);
++            return resource_for_value(sample->src0)==samplers[0] &&
++                coord && coord->kind==TypedResourceKind::Input && coord->type==TypedType::F32x2 &&
++                coord->semantic==TypedSemantic::TexCoord && coord->semantic_index==0;
++        };
++        if (texture_varying_shape(root_def->src0,root_def->src1) ||
++            texture_varying_shape(root_def->src1,root_def->src0))
++            return compile_fragment_machine_profile(FragmentMachineProfile::TextureVaryingTint2D,
++                                                    {},fragment_samplers,0,0,out);
++    }
++
+     if (root_def->opcode()==TypedOpcode::FloatCompose && root_def->aux<program.float4_composites().size() &&
+         samplers.size()==2 && fragment_samplers.size()==2 && uniforms.empty()) {
+         const auto &components=program.float4_composites()[root_def->aux];
+--- a/src/backend/shader_profiles.cpp
++++ b/src/backend/shader_profiles.cpp
+@@ -2525,6 +2525,54 @@
+         break;
+     }
+
++    case FragmentMachineProfile::TextureVaryingTint2D: {
++        if (!uniforms.empty() || samplers.size()!=1 || samplers[0].name.empty() ||
++            samplers[0].resource_index!=0 || samplers[0].texcoord_index!=0 || samplers[0].point_coord) {
++            out.error="texture-varying tint requires TEXCOORD0, COLOR0 and one sampler at unit 0";
++            return false;
++        }
++        // The non-dependent query writes four F32 lanes into PA0..3;
++        // the next descriptor interpolates COLOR0 into PA4..7.
++        const auto product=primary.physical(usse::RegisterBank::Temp,0,MachineType::F32);
++        if (!primary.emit<MachineOpcode::Nop>() ||
++            !primary.emit_config<MachineOpcode::Vector>(static_cast<uint8_t>(usse::VectorOp::Mul),
++                machine_vector_config(0xF),product,
++                primary.physical(machine_primary(2),MachineType::F32),
++                primary.physical(machine_primary(0),MachineType::F32)) ||
++            !primary.emit_config<MachineOpcode::Pack>(
++                machine_pack_subop(usse::PackFormat::F32,usse::PackFormat::F16),
++                machine_pack_config(0xF,true,false),
++                primary.physical(machine_fragment_output(0),MachineType::F16),
++                product,primary.physical(usse::RegisterBank::Temp,1,MachineType::F32))) {
++            out.error="failed to build texture-varying tint Machine IR";
++            return false;
++        }
++        static const uint8_t color_input[16]={
++            0x30,0,0,0, 0x0f,0xa0,0xd0,0x0e, 0,0,0,0, 0x30,0,0,0,
++        };
++        interface_block[10]=1; interface_block[11]=4; interface_block[12]=2; interface_block[14]=1; interface_block[16]=4;
++        interface_block[21]=0xf9; interface_block[28]=0xc0;
++        fragment_extension[0]=0x30;
++        image.fragment_additional_inputs=1;
++        image.fragment_additional_input_records=color_input;
++        image.fragment_additional_input_records_size=sizeof(color_input);
++        image.fragment_interface_extension=fragment_extension;
++        image.fragment_interface_extension_size=sizeof(fragment_extension);
++        parameters.push_back({samplers[0].name.c_str(),2,0,4,0,1,0,1,0});
++        sampler_query_info[0]=0x0301;
++        image.sampler_query_info=sampler_query_info.data();
++        image.sampler_query_info_count=sampler_query_info.size();
++        image.minor_version=5;
++        image.sdk_version=0x0300;
++        image.program_flags=0x00181800;
++        image.texunit_flags[0]=1;
++        image.primary_register_count=8;
++        image.temp_register_count=4;
++        image.data_buffer_count=0;
++        image.compiler_version_raw=0x00033a90;
++        break;
++    }
++
+     case FragmentMachineProfile::Texture2D:
+         if (!uniforms.empty() || samplers.size()!=1 || samplers[0].name.empty() ||
+             samplers[0].resource_index>1 || samplers[0].texcoord_index>1) {
+--- a/src/backend/shader_profiles.hpp
++++ b/src/backend/shader_profiles.hpp
+@@ -68,6 +68,7 @@
+     TextureTint2D,
+     SwizzleWzyx,
+     ConstantRed,
++    TextureVaryingTint2D,
+ };
+
+ bool compile_vertex_construct_position(const IrAttribute &position,
