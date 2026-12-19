@@ -17,6 +17,26 @@ namespace ChocolateCake {
         static readonly EAchievement[] required=Array.FindAll((EAchievement[])Enum.GetValues(typeof(EAchievement)),
             a=>a!=EAchievement.A_Fully_Evolved && Included(a));
         public static void SetScenarios(string[] ids){official=ids;}
+        // Existing records prove exactly three stars, but only the per-disease
+        // marker proves the finish was at least Normal. They do not prove an
+        // exact higher tier and cover no 1/2-star outcomes.
+        public static int[] OfficialRecordedFloor(string[] ids){
+            var result=new int[ids.Length];
+            if(directory==null)return result;
+            foreach(string path in Directory.GetFiles(directory,"stars-*")){
+                string marker=Path.GetFileName(path);
+                for(int i=0;i<ids.Length;i++){
+                    string expected="stars-"+ids[i];
+                    if(string.Equals(marker,expected,StringComparison.Ordinal))result[i]=Math.Max(result[i],1);
+                    else if(marker.StartsWith(expected+"-",StringComparison.Ordinal)){
+                        int kind;
+                        if(int.TryParse(marker.Substring(expected.Length+1),out kind)&&kind>=0&&kind<=31)result[i]=2;
+                    }
+                }
+            }
+            return result;
+        }
+
         internal static bool ThreeStars(string key,Disease.EDiseaseType kind,int level,ScenarioInformation info){
             if(directory==null || string.IsNullOrEmpty(key) || key.IndexOfAny(new[]{'/','\\',':'})>=0)return false;
             string marker=Path.Combine(directory,"stars-"+key);

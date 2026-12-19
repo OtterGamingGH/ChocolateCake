@@ -36,7 +36,10 @@ sealed partial class Menu {
         if(feed!=0)hud.Text(entries.Length==12?"Triangle   Next page":offset>0?"Triangle   First page":"",63,443,238,12);
         hud.Center((row+1)+" / "+cachedRows.Length,282,443,125,13,1);
     }
+    bool officialSorted;
+    int[] officialRecorded;
     void DrawOriginalList(){
+        if(page==Page.Scenarios&&hud.OfficialScenariosWindow(scenarios,row,officialRecorded))return;
         bool speed=page==Page.Speed;
         hud.ListWindow(speed?F.Speed:F.Official,cachedRows[row]);
         int start=First(cachedRows.Length);
@@ -109,6 +112,16 @@ sealed partial class Menu {
             if(y>=441&&y<=492){if(x<326)Back();else if(x>642)Activate();return true;}
             if(x>=168&&x<503&&y>=112&&y<394)hit=(y-112)/94;break;
         case Page.Scenarios:case Page.Speed:
+            if(page==Page.Scenarios&&hud.OriginalOfficialAvailable()){
+                hit=hud.OfficialScenarioHit(x,y);
+                if(hit==-2){Back();return true;}
+                if(hit==-3)return Activate();
+                if(hit==-4)hit=Math.Max(0,row-1);
+                if(hit==-5)hit=Math.Min(cachedRows.Length-1,row+1);
+                if(hit==-6){dirty=true;return true;}
+                if(hit>=0&&hit<cachedRows.Length){row=hit;dirty=true;}
+                return true;
+            }
             bool speed=page==Page.Speed;
             if(x>=560&&y>=392)return Activate();
             if(y>=(speed?430:403)&&x<=334){Back();return true;}

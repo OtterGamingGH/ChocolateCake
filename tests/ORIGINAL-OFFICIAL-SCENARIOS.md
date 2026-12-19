@@ -1,0 +1,9 @@
+# Original Official Scenarios
+
+The original generated NGUI row is recycled under its actual table and clip. The original title, description, portrait/frame, completion group, rank art, scrollbar, Play and Back are used, not text overlays. The exact locally licensed scenario catalog still decides what can launch. External More Info is intentionally hidden. Touch and D-pad choose the existing scenario routes; no Steam calls or save migration are added.
+
+The cooker emits a private `<stage>/sce_sys/frontend/official-scenarios.bin` (COS1) from matching installed data. For external data place it at `app0:/frontend/official-scenarios.bin`. It keeps all original portrait pixels and border/padding and stores each compressed for lazy access; only six visible-row textures are allocated, and the details reuse the selected row's portrait. Older installs lacking the companion retain their older scenario renderer. The exact external data ZIP is unchanged. Do not distribute the generated companion as source.
+
+Older port records confirm only three-star results, and confirm the Normal-or-higher floor only when a per-disease marker is present. In the original ranking widgets these appear as conservative minimum tiers. Unproven 1–2-star outcomes remain unshown: the port's previous record format didn't save them. The 1-star on a Normal-or-higher default-scenario unlock rule is not imposed by this rendering patch; it preserves the port's current launch availability and all saved campaigns.
+
+Test with `python3 tests/official_scenarios_menu.py /path/to/launcher/run.sh /tmp/scenario-check --backend mono`. It exercises the original title entry, touches the first and last visible rows after scrolling, checks that Play targets the shown scenario and Back restores the previous screen/focus, and verifies that the six-row portrait pool does not reload unchanged rows after returning to the list.

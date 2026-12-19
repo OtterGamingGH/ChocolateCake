@@ -233,10 +233,10 @@ namespace ChocolateCake {
         readonly HashSet<UIWidget> clipped=new HashSet<UIWidget>();
         ScrollClip clip;
         readonly Dictionary<UIWidget,Vector3> specificClips=new Dictionary<UIWidget,Vector3>();
-        GameObject clipWindow;
+        readonly HashSet<GameObject> clipWindows=new HashSet<GameObject>();
         internal void ClipWidget(UIWidget widget,Vector3 bounds,GameObject window){
             if(clip==null)clip=new ScrollClip(vertices,uv,colors);
-            clipWindow=window;
+            clipWindows.Add(window);
             specificClips.Add(widget,bounds);
         }
         internal UIWidget Ticker;
@@ -267,7 +267,8 @@ namespace ChocolateCake {
             widgets.Sort(UIWidget.CompareFunc);
             Texture texture=null;
             ClearBuffers();
-            bool useWindowClips=clipWindow!=null && clipWindow.activeInHierarchy;
+            bool useWindowClips=false;
+            foreach(var window in clipWindows)if(window.activeInHierarchy){useWindowClips=true;break;}
             foreach(var widget in widgets) {
                 var next=widget.mainTexture;
                 if(next==null)continue;

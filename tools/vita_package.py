@@ -18,6 +18,7 @@ FILE_ROWS = 'frontend/file-rows.bin'
 ACHIEVEMENT_ROWS = 'frontend/achievements.bin'
 TITLE_SIDEBAR = 'frontend/title-sidebar.bin'
 AUTOPAUSE = 'frontend/auto-pause.bin'
+OFFICIAL_SCENARIOS = 'frontend/official-scenarios.bin'
 SPREAD_DOTS = 'media/spread-dots.bin'
 SPREAD_DOTS_HEAD = struct.Struct('<4s3f256f')
 SPREAD_DOTS_PALETTES = SPREAD_DOTS_HEAD.size + 128*64*4
@@ -68,6 +69,17 @@ def validate_autopause(raw):
     if struct.unpack_from('<2I',raw,4)!=(61,47):
         raise ValueError('Invalid AutoPause crop dimensions')
 
+def validate_official_scenarios(raw):
+    atlas_offset=4+(8+11+7+3)*4
+    if not atlas_offset+8 < len(raw) <= 5000000 or raw[:4]!=b'COS1':
+        raise ValueError('Invalid Official Scenarios companion')
+    width,height=struct.unpack_from('<2I',raw,atlas_offset)
+    if width!=1024 or height not in (1,2,4,8,16,32,64,128,256,512,1024,2048):
+        raise ValueError('Invalid Official Scenarios atlas dimensions')
+    count_pos=atlas_offset+8+width*height*4
+    if count_pos+4>=len(raw) or not 1<=struct.unpack_from('<I',raw,count_pos)[0]<=32:
+        raise ValueError('Invalid Official Scenarios atlas payload')
+
 def optional_launch_media(stage):
     # This file is regenerated from the player's own game by the patcher.
     # App-local placement keeps old external pack fingerprints compatible.
@@ -107,6 +119,12 @@ def optional_launch_media(stage):
             raise ValueError('Invalid staged AutoPause companion')
         validate_autopause(auto.read_bytes())
         media[AUTOPAUSE]=auto
+    official=stage/'sce_sys'/OFFICIAL_SCENARIOS
+    if official.exists() or official.is_symlink():
+        if official.is_symlink() or not official.is_file() or official.stat().st_size>5000000:
+            raise ValueError('Invalid staged Official Scenarios companion')
+        validate_official_scenarios(official.read_bytes())
+        media[OFFICIAL_SCENARIOS]=official
     return media
 
 def launcher_entries(stage):
@@ -151,7 +169,7 @@ def content(stage):
         for f in sorted(folder.rglob('*')):
             if not f.is_file():continue
             key=f.relative_to(stage/'sce_sys').as_posix()
-            if key in (SPREAD_DOTS,WORLD_PORTRAIT,FILE_ROWS,ACHIEVEMENT_ROWS,TITLE_SIDEBAR,AUTOPAUSE):continue
+            if key in (SPREAD_DOTS,WORLD_PORTRAIT,FILE_ROWS,ACHIEVEMENT_ROWS,TITLE_SIDEBAR,AUTOPAUSE,OFFICIAL_SCENARIOS):continue
             if key=='frontend/prefabs.bin':f=compact/'sce_sys'/key
             add('Content/'+key,f)
     for group in ('Managed','lib','etc'):tree(stage/group,'Runtime/'+group)

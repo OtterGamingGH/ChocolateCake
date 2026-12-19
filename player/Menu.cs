@@ -92,6 +92,19 @@ sealed partial class Menu : IDisposable {
         if(page==Page.Replace)hud.RequestConfirm(BlueOptions,replaceSave?GameHud.Prompt.Overwrite:GameHud.Prompt.Load);
         Platform.Status("Screen "+page);
         notice="";held=0;dirty=true;
+        if(page==Page.Scenarios && hud.OriginalOfficialAvailable()){
+            string picked=focus>=0&&focus<scenarios.Length?scenarios[focus][0]:null;
+            if(!officialSorted){
+                Array.Sort(scenarios,(a,b)=>{
+                    int order=hud.OfficialCreatedOrder(b[0]).CompareTo(hud.OfficialCreatedOrder(a[0]));
+                    return order!=0?order:StringComparer.Ordinal.Compare(a[1],b[1]);
+                });
+                officialSorted=true;
+            }
+            if(picked!=null && focus>0)row=Math.Max(0,Array.FindIndex(scenarios,s=>s[0]==picked));
+            officialRecorded=Trophies.OfficialRecordedFloor(scenarios.Select(s=>s[0]).ToArray());
+            hud.EnterOfficialScenarios();
+        }
         if(page==Page.Trophies){
             originalAwards=hud.OriginalAwardsAvailable();
             var included=Enum.GetValues(typeof(EAchievement)).Cast<EAchievement>().Where(Trophies.Included);
@@ -493,7 +506,11 @@ sealed partial class Menu : IDisposable {
         if(page==Page.Difficulty)return DifficultyInput();
         if(page==Page.Guide||page==Page.Info)return ReaderInput();
         if(page==Page.Exit||page==Page.Replace)return ExitInput();
-        if(page==Page.Scenarios && Press(A.menu_altsubmit)){Info(scenarios[row][1],scenarios[row][4]);return true;}
+        if(page==Page.Scenarios && Press(A.menu_altsubmit)){
+            if(hud.OriginalOfficialAvailable()){hud.AdvanceOfficialDescription();dirty=true;}
+            else Info(scenarios[row][1],scenarios[row][4]);
+            return true;
+        }
         int tx,ty,count=cachedRows.Length;
         if(Platform.Touch(out tx,out ty)!=0){
             if(FrontTap(tx,ty))return true;
