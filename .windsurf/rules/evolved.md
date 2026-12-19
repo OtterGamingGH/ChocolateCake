@@ -4,6 +4,8 @@ trigger: always_on
 
 # Windsurf project instructions
 
-Read the [shared project guide](../../AGENTS.md) before editing. 
+Before editing, read the shared [project guide](../../AGENTS.md) and [code quality standards](../../CODE-QUALITY.md).
 
-Preserve the title ID, saves and external data layout. Trace the supplied game scripts and prefab data before changing menus. Use the packaged Linux tests for iteration and a short Vita3K smoke test. Save a separate verified source checkpoint after every major change. Report hardware checks separately.
+Follow the shared workflow for checkpoints, source inspection, compatibility preservation, focused tests and honest validation reports. Keep proprietary game files, saves and credentials out of Git. Preserve title ID, save paths, serialized formats and native ABI unless a change is explicitly scoped and tested.
+
+The shared documents are authoritative for project conventions.
