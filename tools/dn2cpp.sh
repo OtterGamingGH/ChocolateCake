@@ -2,6 +2,7 @@
 # Use Radical's patched dn2cpp backend. Keep the output separate from a release
 # until the generated objects have a non-Mono implementation of the host calls.
 set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
 stage=$(realpath "${1:?stage with Managed/Player.exe}")
 dest=$(realpath -m "${2:?fresh output directory}")
 cli=$(realpath "${RADICAL_DN2CPP:?set RADICAL_DN2CPP to Radical dn2cpp.dll}")
@@ -21,10 +22,12 @@ if [[ -n ${PC_DATA:-} ]];then
         args+=(-r "$asm")
     done
 fi
-case "${3:-measure}" in
+mode=${3:-measure}
+case "$mode" in
   measure) args+=(--measure);;
   emit) ;;
   *) exit 2;;
 esac
 dotnet "$cli" "${args[@]}"
+if [[ $mode == measure ]]; then exec python3 "$here/dn2cpp_status.py" "$dest"; fi
 if test -s "$dest/s0-gaps.tsv";then echo "Unresolved dn2cpp methods, see $dest/s0-gaps.tsv" >&2;exit 3;fi
