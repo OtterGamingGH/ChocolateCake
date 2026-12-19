@@ -28,6 +28,51 @@ static class AotPreserve {
         if(!String.IsNullOrEmpty(pcData))resolver.AddSearchDirectory(Path.Combine(pcData,"Managed"));
         return resolver;
     }
+    static IEnumerable<TypeDefinition> WithNested(TypeDefinition type) {
+        yield return type;
+        foreach(var child in type.NestedTypes)
+            foreach(var next in WithNested(child))yield return next;
+    }
+    static bool IsSaveType(TypeDefinition type,HashSet<string> baseTypes) {
+        for(var t=type;t!=null;){
+            if(baseTypes.Contains(t.FullName))return true;
+            if(t.BaseType==null || t.BaseType.Scope!=type.Module)return false;
+            t=type.Module.GetType(t.BaseType.FullName);
+        }
+        return false;
+    }
+    static bool IsSaveValue(TypeReference type) {
+        if(type.IsArray||type.IsPrimitive)return true;
+        switch(type.FullName){
+            case "System.String":case "CircularBuffer":case "MovingAverage":
+            case "DiseaseSimulator":case "RollingHistory":case "TemporalBuckets":return true;
+        }
+        try { return type.Resolve()?.IsEnum==true; }
+        catch(AssemblyResolutionException){return false;}
+    }
+    static void AddSaveProperties(ModuleDefinition module,SortedSet<string> roots) {
+        // GameSerializer.SerializeBase/UnserializeBase reflect over the public
+        // instance properties of these snapshot objects. Its CanSerializeField
+        // filter is primitive, enum, string, array, or an explicit state type.
+        // Preserve the actual accessors, never a placeholder or an altered save.
+        if(module.GetType("GameSerializer")==null)return; // synthetic XML fixture
+        var types=new HashSet<string>(new[]{
+            "BonusIcon","Vehicle","ActiveAbility","World","Disease","Vampire",
+            "Country","GameStats","LocalGameStats","DiseaseSimulator","ReplayData",
+            "ReplayData/DiseaseParameters","ReplayData/ReplayEvent","LocalDisease"
+        },StringComparer.Ordinal);
+        foreach(var type in module.Types.SelectMany(WithNested).Where(t=>IsSaveType(t,types))){
+            foreach(var property in type.Properties){
+                var get=property.GetMethod;
+                var set=property.SetMethod;
+                if(get==null||set==null||get.IsStatic||set.IsStatic||(!get.IsPublic&&!set.IsPublic)
+                    ||property.Parameters.Count!=0||!IsSaveValue(property.PropertyType))continue;
+                Add(roots,type,get);Add(roots,type,set);
+            }
+        }
+        if(!roots.Contains("[Assembly-CSharp]SPCountry::get_closedBorderOpacity"))
+            throw new InvalidDataException("AOT save roots are missing the observed SPCountry getter");
+    }
     static void Main(string[] args) {
         if(args.Length!=4)throw new ArgumentException("Expected bound Assembly-CSharp.dll and fresh preserve-list, attribute-anchor and assembly paths");
         using(var resolver=ResolveFrom(args[0]))
@@ -107,6 +152,8 @@ static class AotPreserve {
                 }
             }
             if(!roots.Contains("[Assembly-CSharp]GameEvent::.ctor"))throw new InvalidDataException("Missing public GameEvent constructor");
+            int beforeSaveRoots=roots.Count;
+            AddSaveProperties(mod,roots);
             if(!xmlAttributes.Contains("System.Xml.Serialization.XmlIgnoreAttribute"))
                 throw new InvalidDataException("Expected XmlIgnore in the event schema");
             // dn2cpp may keep attribute type names but omit the actual reflection
@@ -126,7 +173,8 @@ static class AotPreserve {
                 foreach(string line in roots)output.WriteLine(line);
             using(var output=new FileStream(args[3],FileMode.CreateNew,FileAccess.Write))mod.Write(output);
             Console.WriteLine("AOT reflection roots: "+roots.Count+"; XML attribute types: "+xmlAttributes.Count+
-                "; explicit NotSerialized exclusions: "+explicitXmlIgnores);
+                "; explicit NotSerialized exclusions: "+explicitXmlIgnores+
+                "; save accessor roots added: "+(roots.Count-beforeSaveRoots-1));
         }
     }
 }

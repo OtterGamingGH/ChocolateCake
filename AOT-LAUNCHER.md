@@ -113,6 +113,10 @@ private AOT input now marks those four existing exclusions explicitly with
 `tests/dn2cpp_xml_stage.sh` checks the scoped rewrite without game assets.
 With that fix and [the flat-array reflection constructor patch](DN2CPP.md),
 native AOT reached actual Linux gameplay in Classic and Xenolith. The
-Xenolith probe registered two impacts and two evolutions. Save/reload still
-failed before writing a successful save, starting at an unretained country
-property accessor. Vita3K and physical Vita gameplay are still unverified.
+Xenolith probe registered two impacts and two evolutions. Of the 35 Linux
+routes, 32 passed; save/load, overwrite, and the saved-quit route did not.
+The first observed save blocker was an unretained country property
+accessor. The newer staging pass roots the properties that the original
+save serializer reads and writes; emission now includes the missing getter.
+A linked save/reload retest is still required. Physical Vita gameplay
+remains unverified.
