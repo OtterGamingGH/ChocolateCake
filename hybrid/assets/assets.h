@@ -1,0 +1,94 @@
+// Persistent objects: the game's serialized files as native objects and managed wrappers.
+//
+// The AssetDatabase (runtime/serialize) reads the data; this layer turns an object of it into
+// a native Object (core/object.h) on first use, caches it by (file, path id), gives it a
+// positive instance id like Unity's, and hands out its managed wrapper. Areas register a
+// factory per native class (the renderer registers Texture2D, Shader, Material, Mesh,
+// RenderTexture); classes nobody models become Placeholders that keep identity.
+//
+// open() can run before il2cpp_init (settings need no managed code); load() and managed() need
+// the managed runtime (managed::init() done), since objects get their UnityEngine classes.
+#pragma once
+
+#include <string>
+#include <vector>
+
+#include "core/object.h"
+#include "serialize/asset_db.h"
+
+struct Il2CppClass;
+struct Il2CppObject;
+
+namespace radical::assets {
+
+serialize::AssetDatabase& db();                       // opened once at startup on the game's _Data dir
+// The native object for a persistent object, created on first use and cached by (file, path id).
+// Unknown classes get a Placeholder with identity. Returns nullptr for null PPtrs.
+Object* load(serialize::ObjectHandle h);
+Object* load(serialize::SerializedFile* from, const serialize::unity::PPtr& p);
+// Native object for a class, built from its serialized data. Registered by static initializers
+// in other areas (the renderer registers Texture2D, Shader, Material, Mesh, RenderTexture).
+using Factory = Object* (*)(serialize::ObjectHandle h);
+void register_factory(ClassID id, Factory f);
+// The managed wrapper for a native object, created on demand (right UnityEngine class, m_CachedPtr set,
+// GC handle kept). Reuse the spike's existing wrapper code if it has one.
+Il2CppObject* managed(Object* o);
+
+// --- Beyond the shared interface ---------------------------------------------------------------
+
+// Opens the database once (data_dir: the *_Data folder; schema_dir: where <version>.bin
+// schemas live) and discovers the files reachable from globalgamemanagers. False if
+// globalgamemanagers can't be read.
+bool open(const std::string& data_dir, const std::string& schema_dir);
+bool is_open();
+
+// For a factory whose object can be reached again while it is still being built (a GameObject
+// and its components point at each other): caches `o` for `h` right away, so load(h) returns it
+// instead of recursing. Optional; load() caches the factory's result either way.
+void adopt(serialize::ObjectHandle h, Object* o);
+
+// Where a native object came from; an empty handle for objects made at run time.
+serialize::ObjectHandle handle_of(const Object* o);
+// True for objects loaded from a scene file (levelN), as opposed to assets.
+bool from_scene(const Object* o);
+// Removes a destroyed object from the asset/scene load cache so reloading its scene makes fresh objects.
+void forget_object(const Object* o);
+// Replaces a cached serialized object with a newly created replacement (e.g. Transform -> RectTransform upgrade).
+void replace_object(const Object* old_obj, Object* new_obj);
+
+// Scoped per-scene-load cache: while active for a scene file, load() and adopt() for objects in
+// that file resolve within this scope instead of the global persistent cache, so loading the same
+// scene multiple times (or reloading after DontDestroyOnLoad) always creates distinct copies.
+class SceneLoadScope {
+public:
+    explicit SceneLoadScope(const serialize::SerializedFile* scene_file);
+    ~SceneLoadScope();
+    SceneLoadScope(const SceneLoadScope&) = delete;
+    SceneLoadScope& operator=(const SceneLoadScope&) = delete;
+
+private:
+    struct Impl;
+    Impl* impl_ = nullptr;
+};
+// Every persistent object loaded so far, in load order.
+const std::vector<Object*>& loaded();
+
+// The UnityEngine class for a native class id (UnityEngine.Object when unknown or stripped).
+Il2CppClass* engine_class(int32_t class_id);
+// The class id a native object stands for (Placeholders: the serialized class).
+int32_t class_id_of(const Object* o);
+// The managed class an object in the data would have, without loading it: the script class
+// for MonoBehaviours, the engine class otherwise. Null when unknown.
+Il2CppClass* managed_class_of(serialize::ObjectHandle h);
+
+struct TableMemoryStats {
+    HeapBytes cache;
+    HeapBytes origin;
+    HeapBytes loaded;
+    HeapBytes field_results;
+    HeapBytes exec_order;
+    size_t field_result_count = 0;
+};
+TableMemoryStats table_memory_stats();
+
+}  // namespace radical::assets

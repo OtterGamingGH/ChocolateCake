@@ -1,0 +1,17 @@
+[
+  {
+    "name": "curl-mbedtls-8.22.0-1-vita.pkg.tar.xz",
+    "url": "https://github.com/vitasdk/vitasdk-autobuild/releases/download/packages-2026.08-snapshot-20261024.61.1/curl-mbedtls-8.22.0-1-vita.pkg.tar.xz",
+    "sha256": "249b6992000b77dc2cac59feec55bea7bb892f181c03cb9d5399504290b6d30f"
+  },
+  {
+    "name": "mbedtls-3.6.5-1-vita.pkg.tar.xz",
+    "url": "https://github.com/vitasdk/vitasdk-autobuild/releases/download/packages-2026.08-snapshot-20261024.61.1/mbedtls-3.6.5-1-vita.pkg.tar.xz",
+    "sha256": "f0340ba0eae36b2e8358ec033245e85ad442395fcffe3cf19dcc1a9551cfcf07"
+  },
+  {
+    "name": "zstd-1.5.7-1-vita.pkg.tar.xz",
+    "url": "https://github.com/vitasdk/vitasdk-autobuild/releases/download/packages-2026.08-snapshot-20261024.61.1/zstd-1.5.7-1-vita.pkg.tar.xz",
+    "sha256": "8952615363f62179c9a9168bf7bab24e55b39db7f420ee63e580e1b141dc35f9"
+  }
+]

@@ -1,0 +1,247 @@
+0	A_AssumingDirectControlPC	Assuming Direct Control	Win a game by enslaving humanity with the Neurax Worm
+1	A_WormFood	Worm Food	Win a game by eradicating humanity with the Neurax Worm
+3	A_NotAnotherZombieGame	Not Another Zombie Game	Win a game with the Necroa Virus without making a single zombie
+4	A_TheGloriousDead	The Glorious Dead	Win a game with the Necroa Virus
+5	A_InsaneBolt	Insane Bolt	Sprint to victory and set a world record by winning the game with Bacteria in under 365 days
+6	A_CompleteBacteria	STEAM_Bacteria_Victory_Title	STEAM_Bacteria_Victory_Text
+7	A_CompleteVirus	STEAM_Virus_Victory_Title	STEAM_Virus_Victory_Text
+8	A_CompleteFungus	STEAM_Fungus_Victory_Title	STEAM_Fungus_Victory_Text
+9	A_CompleteNeurax	STEAM_Neurax_Title	STEAM_Neurax_Text
+10	A_CompleteParasite	STEAM_Parasite_Victory_Title	STEAM_Parasite_Victory_Text
+11	A_CompletePrion	STEAM_Prion_Victory_Title	STEAM_Prion_Victory_Text
+13	A_CompleteNanoVirus	STEAM_Nano_Virus_Victory_Title	STEAM_NanoVirus_Victory_Text
+14	A_CompleteBioWeapon	STEAM_Bio_Weapon_Title	STEAM_Bio_Weapon_Text
+15	A_UnlockCheats	STEAM_Cheat_Victory_Title	STEAM_Cheat_Victory_Text
+16	A_InvoluntaryWithdrawal	Z Com: Enemy Undead	Destroy a Z Com fortress
+17	A_IsItABird	Is it a bird?	Discover the Vampire Bat combo
+18	A_RedRain	Red Rain	Discover the Profuse Bleeding combo
+19	A_ContaminatedPackage	Contaminated Package	Let humans spread the disease via blood transfusion
+20	A_OlympicSpoiler	Olympic Spoiler	Help the Olympics go viral in the UK
+21	A_RussianNuclearRetaliation	Russian Nuclear Retaliation	Make the USA nuke Russia
+22	A_ChineseNuclearRetaliation	Chinese Nuclear Retaliation	Make the USA nuke China
+23	A_LongShot	Long Shot	Discover the Projectile Vomiting combo
+24	A_BrownStreets	Brown Streets	Discover the Public Defecation combo
+25	A_Brainzzzz	Brainzzzz	Discover the  Waking Dead combo
+26	A_PlagueInSpace	Plague in Space	Infect astronauts before they launch a space mission
+27	A_EvolveYourDisease	Evolve your disease	Evolve your disease to become stronger
+28	A_OinkOink	Oink oink	Discover the Swineflu Combo
+29	A_UhOh	Uh Oh	Discover the Oops symptom combo
+30	A_PeerPressure	Peer Pressure	Have your plague discovered after riots force a government investigation
+31	A_StalkersDelight	STALKERs delight	Cause a nuclear meltdown
+32	A_UseYourHead	Use your head	Discover the Cranial Dispersion combo
+33	A_Jaws	Jaws	Discover the Blood in the Air combo
+34	A_Tasty	Tasty	Discover the Bath Time combo
+35	A_Tank	Tank	Discover the Tank combo
+36	A_Boomer	Boomer	Discover the Boomer combo
+37	A_Runner	Runner	Discover the Runner combo
+38	A_Spitter	Spitter	Discover the Spitter combo
+39	A_WalkingContradiction	Walking Contradiction	Discover the Walking Contradiction combo
+40	A_WhoNeedsDEET	Who needs DEET	Avoid insect bites
+41	A_NotStarter	Non Starter	Stop DarkWater from analysing the Necroa Virus
+42	A_DeadEnd	Dead End	Stop DarkWater from discovering a Necroa Virus weakness
+43	A_BigBang	Big Bang	Kill the DarkWater research team
+44	A_GettingColder	Getting Colder	Trick the Egyptian DNA tests
+45	A_ItsATrap	It's a Trap!	Wipe out the Giza expedition
+46	A_RevengeOfOsiris	Revenge of Osiris	Invalidate the knowledge of the pharaohs
+47	A_HideAndSeek	Hide and Seek	Prevent link with Chernobyl exclusion zone
+48	A_TestThis	Test This!	Force Chernobyl research to be put on hold
+49	A_BreatheDeep	Breathe Deep	Infect the Chernobyl research team
+50	A_DueDiligence	Due Diligence	Stop PfiGlax finding a link to the Necroa Virus
+51	A_BananaSkin	Banana Skin	Prevent PfiGlax modifying the Necroa Virus
+52	A_DontAskMe	Don't Ask Me	Make the PfiGlax modification project fail
+53	A_BottleSmasher	Bottle Smasher	Smash a Blue cure bubble and slow down the Research Team
+54	A_TrojanHorse	Trojan Horse	Create a trojan plane and use it to infect a new country with the Neurax Worm
+55	A_TouchscreenTrash	Touchscreen Trash	Disrupt the iCure and stop it helping cure research
+56	A_TheEndPlague	The End Plague	Win one game with any disease type and any difficulty
+57	A_RMSWatchList	RMS Watch List	Get your Plague on the RMS Watch List
+58	A_PatientWho	Patient Who?	Stop the CDC finding Patient Zero
+59	A_FlashMob	Flash Mob	Successfully use the Zombie Horde active ability
+60	A_IllBeBack	I'll Be Back	Successfully use the Zombie re-animate active ability
+61	A_completeblackdeath	Complete Black Death	Score 3 biohazards in the Black Death scenario
+62	A_completepirateplague	Complete Pirate Plague	Score 3 biohazards in the Pirate Plague scenario
+63	A_completexenophobia	Complete Xenophobia	Score 3 biohazards in the Xenophobia scenario
+64	A_completevolcanicash	Complete Volcanic Ash	Score 3 biohazards in the Volcanic Ash scenario
+65	A_completeglobalwarming	Complete Global Warming	Score 3 biohazards in the Global Warming scenario
+66	A_completeiceage	Complete Ice Age	Score 3 biohazards in the Ice Age scenario
+67	A_completesovereigndefault	Complete Sovereign Default	Score 3 biohazards in the Sovereign Default scenario
+68	A_completemirrorearth	Complete Mirror Earth	Score 3 biohazards in the Mirror Earth scenario
+69	A_completeswineflu	Complete Swine Flu	Score 3 biohazards in the Swine Flu scenario
+70	A_completesmallpox	Complete Smallpox	Score 3 biohazards in the Smallpox scenario
+71	A_completegoldenage	Complete Golden Age	Score 3 biohazards in the Golden Age scenario
+72	A_completeshutdowneverything	Complete Shut Down Everything	Score 3 biohazards in the Shut Down Everything scenario
+73	A_completewhocares	Complete Who Cares	Score 3 biohazards in the Who Cares scenario
+74	A_completecreatedequal	Complete Created Equal	Score 3 biohazards in the Created Equal scenario
+75	A_supersparrow	STEAM_Super_Sparrow_Title	STEAM_Super_Sparrow_Text
+76	A_lavagod	STEAM_Lava_God_Title	STEAM_Lava_God_Text
+77	A_mrpresident	STEAM_Mr_President_Title	STEAM_Mr_President_Text
+78	A_UnknownOrigin	Unknown Origin	Score 3 biohazards in the Unknown Origin scenario
+79	A_NipahVirus	STEAM_Nipah_Virus_Title	STEAM_Nipah_Virus_Text
+80	A_FrozenVirus	STEAM_Frozen_Virus_Title	STEAM_Frozen_Virus_Text
+81	A_ArtificialOrgans	STEAM_Artificial_Organs_Title	STEAM_Artificial_Organs_Text
+82	A_CallPETA	Call PETA	Make a celebrity cry
+83	A_ContagionCancelled	Contagion Cancelled	Prevent a film about your plague being made
+84	A_WhoNeedsScience	Who needs Science	Show the world how useful homeopathy is
+85	A_WhoNeedsBrains	Who needs brains	Take humanity back to the stone age
+86	A_INeverAskedForThis	I never asked for this	Feel the negative side of artificial organs
+87	A_BacteriaMaster	Bacteria Master	Beat Bacteria on mega-brutal difficulty
+88	A_VirusMaster	Virus Master	Beat Virus disease type on mega-brutal difficulty
+89	A_FungusMaster	Fungus Master	Beat Fungus disease type on mega-brutal difficulty
+90	A_ParasiteMaster	Parasite Master	Beat Parasite disease type on mega-brutal difficulty
+91	A_PrionMaster	Prion Master	Beat Prion disease type on mega-brutal difficulty
+92	A_NanovirusMaster	Nano-Virus Master	Beat Nano-Virus disease type on mega-brutal difficulty
+93	A_BioweaponMaster	Bioweapon Master	Beat Bioweapon disease type on mega-brutal difficulty
+94	A_NeuraxMaster	Neurax Master	Beat Neurax Worm disease type on mega-brutal difficulty
+95	A_NecroaMaster	Necroa Master	Beat Necroa Virus disease type on mega-brutal difficulty
+96	A_NormalShuffle	Normal Shuffle	Win 5 times in a row on normal difficulty with the shuffle strain enabled
+97	A_MegabrutalShuffle	Mega-Brutal Shuffle	Win 5 times in a row on mega-brutal difficulty with the shuffle strain enabled
+98	A_Bingo	Bingo!	Win 5 times in a row on normal difficulty with the lucky dip strain enabled
+99	A_LotteryWinner	Lottery Winner!	Win 5 times in a row on mega brutal difficulty with the lucky dip strain enabled
+104	A_apeswillrise	Apes will Rise!	Destroy humanity with the Simian Flu and let the apes take over
+105	A_thefutureisbright	The Future is Bright	End the game with apes and humans living together peacefully
+106	A_notjustaprettyface	Not Just a Pretty Face	Make every ape in the world intelligent
+107	A_didimeantodothat	Did I mean to do that?	Reverse Simian evolution
+108	A_filmfanatic	Film Fanatic	Recreate the setting of the Dawn of the Planet of the Apes film
+109	A_familyfuture	Family. Future.	Create an ape colony to bring intelligent apes together
+110	A_gosimianfaeces	Go Simian-faeces	Destroy a Gen-Sys lab
+111	A_thetraveller	The Traveller	Move intelligent apes to a new country
+112	A_evacuape	EvacuApe	Evade a drone attack
+113	A_attackofthedrones	Attack of the Drones	Have a colony destroyed by a drone
+114	A_apestogetherstrong	Apes. Together. Strong.	Gather 500,000 apes in a single country
+115	A_Exterminape	ExterminApe	Scare humans into becoming hostile to apes
+116	A_shouldntkeeppets	Shouldn't Keep Pets	Allow all the apes to die
+117	A_anapeisforlife	An Ape is for Life…	…Not just for Christmas
+118	A_simianmaster	Simian Master	Beat the Simian Flu on mega-brutal difficulty
+119	A_greatescape	Great EscApe	Break apes out of the primate shelter
+120	A_noidea	No Idea	Evolve 'Total Brain Death' in the first year and win
+121	A_doitliketheydo	Do it like they do	Discover the Discovery Channel Combo
+122	A_apescreed	Ape's Creed	Discover the Assassin Combo
+123	A_likefliesround	Like flies round…	Discover the Fly Magnet Combo
+124	A_rudeawakening	Rude Awakening	Discover the Rude Awakening Combo
+125	A_redaperedemption	Red Ape Redemption	Discover the Red Ape Redemption Combo
+126	A_blindgenius	Blind Genius	Discover the Blind Genius Combo
+127	A_notnecroa	Not Necroa	Discover the Zombie Panic Combo
+128	A_gladossayshi	GLaDOS Says Hi	Make a teleport attempt end in tragedy
+129	A_completesantaslittlehelper	Complete Santa's Little Helper	Score 3 biohazards in the Santa's Little Helper scenario
+130	A_completeteleportation	Complete Teleportation	Score 3 biohazards in the Teleportation scenario
+131	A_ultimatechristmas	Ultimate Christmas	Discover the Ultimate Christmas Combo
+132	A_onthenaughtylist	On The Naughty List	Put humanity on Santa's naughty list
+133	A_MP_GeneticChallenger	STEAM_MP_GeneticChallenger_Title	STEAM_MP_GeneticChallenger_Text
+134	A_MP_GeneticDomination	STEAM__MP_GeneticDomination_Title	STEAM__MP_GeneticDomination_Description
+135	A_MP_BetaInfection	STEAM__MP_BetaInfection_Title	STEAM__MP_BetaInfection_Description
+136	A_MP_NdemicInfection	STEAM__MP_NdemicInfection_Title	STEAM__MP_NdemicInfection_Description
+137	A_TutorialComplete	STEAM_TutorialComplete_Title	STEAM_TutorialComplete_Text
+138	A_MP_Brief_Acquaintance	STEAM_MP_Brief_Acquaintance_Title	STEAM_MP_Brief_Acquaintance_Text
+139	A_MP_One_Night_Stand	STEAM_MP_One_Night_Stand_Title	STEAM_MP_One_Night_Stand_Text
+140	A_MP_Friends_With_Benefits	STEAM_MP_Friends_With_Benefits_Title	STEAM_MP_Friends_With_Benefits_Text
+141	A_MP_Comrade_In_Arms	STEAM_MP_Comrade_In_Arms_Title	STEAM_MP_Comrade_In_Arms_Text
+142	A_MP_BFF	STEAM_MP_BFF_Title	STEAM_MP_BFF_Text
+143	A_MP_Nuclear_Warfare	STEAM_Nuclear_Warfare_Title	STEAM_Nuclear_Warfare_Text
+144	A_Disease_Master	STEAM_Disease_Master_Title	STEAM_Disease_Master_Text
+145	A_Fully_Evolved	STEAM_Fully_Evolved_Title	STEAM_Fully_Evolved_Text
+146	A_Scenario_Master	STEAM_Scenario_Master_Title	STEAM_Scenario_Master_Text
+147	A_PublishedScenario	STEAM_Published_Scenario_Title	STEAM_Published_Scenario_Text
+148	A_luckofthedevil	Luck of the Devil	Destroy a Templar fort with near death vampire
+149	A_heartofdarkness	Heart of Darkness	Send your vampire into a Blood Rage
+150	A_batmobile	Batmobile	Transform vampire into a bat and fly somewhere
+151	A_vampiremaster	Vampire Master	Beat Shadow Plague on mega-brutal difficulty
+152	A_bloodpets	Blood Pets	Create slaves for your vampire
+153	A_purityofthechosen	Purity of the Chosen	Create a new vampire
+154	A_homesweethome	Home Sweet Home	Set up a vampire lair
+155	A_vanhelsingsdoom	Van Helsing's Doom	Destroy a Templar fort
+156	A_twilightlied	Twilight Lied	Let Humanity discover your vampire
+157	A_rockbottom	Rock Bottom	Consume the cavers exploring the Shadow Pool
+158	A_chiroptophobia	Chiroptophobia	Drive out cavers before sampling the Shadow Pool
+159	A_waterygrave	Watery Grave	Drown Templar scientists in the Shadow Pool
+160	A_pusexplosion	Pus Explosion	Oooze pus everywhere!
+161	A_wolfpack	Wolf Pack	Hunt down historian searching for Dracula's tomb
+162	A_iamyourfather	I am your Father	Resurrect Count Dracula
+163	A_makingamends	Making Amends	Help tourists repair the damage to Stonehenge
+164	A_greyscale	Greyscale	Infect Stonehenge explorers
+165	A_poweroverwhelming	Power Overwhelming	Consume the bones at Stonehenge
+166	A_sadomasicist	Sadomasicist	Beat Shadow Plague with no Shadow Slaves
+167	A_countcountula	Count Countula	Carefully count your vampire's feeds
+168	A_mruniverse	Mr. Universe	Discover the Mr. Universe Combo
+169	A_darknight	Dark Night	Discover the Dark Night Combo
+170	A_silentbutdeadly	Silent but Deadly	Discover the Silent but Deadly Combo
+171	A_dentistsdream	Dentist's Dream	Discover the Dentist's Dream Combo
+172	A_uphilliceskating	Uphill Ice Skating	Discover the Uphill Ice Skating Combo
+173	A_evilisapointofview	Evil is a point of view	Discover the Evil is a point of view Combo
+174	A_bloodtrumpsall	Blood Trumps All	Discover the Blood Trumps All Combo
+175	A_carpejugulum	Carpe Jugulum	Discover the Carpe Jugulum Combo
+176	A_welcometohellmouth	Welcome to Hellmouth	Discover the Welcome to Hellmouth Combo
+177	A_diamondskin	Diamond Skin	Discover the Diamond Skin Combo
+178	A_batcave	Bat Cave	Discover the Bat Cave Combo
+179	A_essentialvitamins	Essential Vitamins	Discover the Essential Vitamins Combo
+180	A_plaguedogs	Plague Dogs	Discover the Plague Dogs Combo
+181	A_NoBrexit	No Brexit	Stop Britain leaving the EU
+182	A_BrutalBrexit	Brutal Brexit	Put Britain on the road to madness when it leaves the EU
+183	A_HardBrexit	Hard Brexit	Encourage Britain to have a 'hard' Brexit
+184	A_SoftBrexit	Soft Brexit	Help Britain softly leave the EU
+185	A_completemaddcow	Complete Mad Cow Disease	Score 3 biohazards in the Mad Cow scenario
+186	A_sushicrisis	Sushi Crisis	Start a Sushi Crisis in Japan
+187	A_completeflightclub	Complete Flight Club	Score 3 biohazards in the Flight Club scenario
+188	A_completewhereiseveryone	Complete Where is Everyone?	Score 3 biohazards in the Where is Everyone? scenario
+189	A_kindofabigdeal	Kind Of A Big Deal	Discover the Poker board game combo
+190	A_acoltclassic	A Colt Classic	Discover the Steeplechase board game combo
+191	A_infectingtabletops	Infecting Tabletops	Discover a very familiar board game combo
+192	A_sinkingfeelings	Sinking Feelings	Discover the Battleship board game combo
+193	A_partyhard	Party Hard	Discover a compulsory enjoyment board game combo
+194	A_takingrisks	Taking Risks	Discover the Risk board game combo
+195	A_catanyoubelieveit	Catan You Believe It?	Discover the Settlers Of Catan board game combo
+196	A_spellingoutsuccess	Spelling Out Success	Discover the Scrabble board game combo
+197	A_killercombo	Killer Combo	Discover the Cluedo/Clue board game combo
+198	A_anythingbuttrivial	Anything But Trivial	Discover the Trivial Pursuit board game combo
+199	A_welcometothejungle	Welcome To The Jungle!	Discover a cursed board game combo
+200	A_plagueopoly	Plague-opoly	Discover the Monopoly board game combo
+201	A_awkward	Awkward!	Discover an inappropriate board game combo
+202	A_completeultimateboardgames	Complete Ultimate Board Games	Score three biohazards in the Ultimate Board Games scenario
+203	A_completesciencedenial	Complete Science Denial	Score three biohazards in the Science Denial scenario
+204	A_thecureisalie	The Cure Is A Lie	Inspire an anti-cure protest
+205	A_makingHeatWaves	Making 'heat' waves	Convince the world there is no environment crisis
+206	A_hackJob	Hack Job	Convince the world that the elections were rigged
+207	A_gamegate	Gamergate	Please don't review bomb us
+208	A_generationalTensions	Generational tension	Convince the world. Divide the world.
+209	A_district9	District 9	Convince the world that the newcomers don't belong
+210	A_independenceDay	Independence Day	Convince the world with an otherworldly threat
+211	A_lochNessMonster	Loch Ness Monster	Convince the world of a legend in the loch
+212	A_tooCuteToLie	Too cute to lie	Convince the world it's not feline fine
+213	A_filterBubble	Filter bubble	Beat the Fake News Scenario on Normal
+214	A_postTruthSociety	Post-truth society	Beat the Fake News Scenario on Brutal
+215	A_weLoveFactCheckers	We love fact checkers	Get Fact Checked
+216	A_onTheFence	On the fence	Tear the world in two with indecision
+217	A_bacteriacured	Bacteria Cured!	Save the world from Bacteria on any difficulty
+218	A_viruscured	Virus Cured!	Save the world from Virus on any difficulty
+219	A_parasitecured	Parasite Cured!	Save the world from Parasite on any difficulty
+220	A_funguscured	Fungus Cured!	Save the world from Fungus on any difficulty
+221	A_prioncured	Prion Cured!	Save the world from Prion on any difficulty
+222	A_nanoviruscured	Nano-Virus Cured!	Save the world from Nano-Virus on any difficulty
+223	A_bioweaponcured	Bio-Weapon Cured!	Save the world from Bio-Weapon on any difficulty
+224	A_antivaxxer	Anti Vaxxer	Save the world without using a vaccine
+225	A_doomsdaysave	Doomsday Save	Save the world with less than 5% of the world's population left
+226	A_iwillfindyou	I will find you	Investigate a new disease outbreak
+227	A_shutdowneverything	Shut down everything	Do as Madagascar does
+228	A_inittogether	In it together	Initiative combo: In it together
+229	A_humanswerentmeanttofly	Humans weren't meant to fly	Initiative combo: Humans weren't meant to fly
+230	A_wereheretohelp	We're here to help	Initiative combo: We're here to help
+231	A_reportthyneighbour	Report thy neighbour	Initiative combo: Report thy neighbour
+232	A_happyfrogs	Happy Frogs	Initiative combo: Happy Frogs
+233	A_rulesareforlosers	Rules are for losers	Initiative combo: Rules are for losers
+234	A_weaponx	Weapon X	Initiative combo: Weapon X
+235	A_frozenviruscured	Frozen Virus Cured!	Save the world from Frozen Virus on any difficulty
+236	A_supportbubble	Support Bubble	Fund all the special Field Operative upgrades in Frozen Virus
+237	A_snowway	Snow Way	Try to cover up the DrillZero site
+238	A_icefind	Ice Find	Study the DrillZero site
+239	A_freezethingshappen	Freeze things happen	Unleash a new outbreak of the Frozen Virus
+243	A_XenolithWin	Diamonds Are Forever	Turn the planet into a crystal
+244	A_XenolithAI	Hello, World!	Awaken an alien consciousness
+245	A_XenolithSeed	To Infinity and Beyond	Shatter the planet into fragments
+246	A_XenolithSignal	Phone Home	Emit a powerful void signal
+247	A_therecanbeonlyone	There Can Be Only One	Turn the planet into a crystal without using meteors
+248	A_onevisiononepurpose	One Vision, One Purpose	Beat Xenolith on mega-brutal difficulty
+249	A_winterhascome	Winter Has Come	Beat the Zombies Vs Earth Scenario on Normal
+250	A_coopmode	Co-Op Mode	Beat the Anti-Vax Scenario on Normal
+251	A_highwaytohell	Highway to Hell	Beat the Hell On Earth Scenario on Normal
+252	A_thinningtheherd	Thinning the Herd	Beat the Herd Immunity Scenario on Normal
+253	A_connectthedots	Connect the Dots	Beat the Measles Scenario on Normal
+254	A_outoftheblue	Out of the Blue	Beat the Cure Mania Scenario on Normal
+255	A_gottahandittoyou	Gotta Hand It to you	Beat the Leprosy Scenario on Normal

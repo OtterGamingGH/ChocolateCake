@@ -1,0 +1,571 @@
+#include "cc_paths.h"
+#include "graphics.h"
+#include "profile.h"
+#include "platform.h"
+#ifdef __vita__
+#include <vitaGL.h>
+#else
+#define GL_GLEXT_PROTOTYPES
+#include <GL/gl.h>
+#define glOrthof glOrtho
+#endif
+#include <stdlib.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include <zlib.h>
+
+struct batch { unsigned texture,country,count; GLuint buffer; };
+static struct batch *batches;
+static GLuint *materials,canvas,widget,title;
+static int texture_id,texture_revision;
+struct cached_texture { int id,revision; unsigned bytes,used; GLuint name; };
+static struct cached_texture cache[128];
+static unsigned clock_tick,cache_bytes;
+static unsigned batch_count;
+static const float screen_quad[]={0,0,0,0,960,0,1,0,960,544,1,1,0,544,0,1};
+
+static void upload(GLuint name,unsigned w,unsigned h,const void *pixels,int wrap){
+    glBindTexture(GL_TEXTURE_2D,name);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,wrap);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,wrap);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+    cc_profile_upload(w*h*4);
+    glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+}
+
+void cc_graphics_start(void){
+#ifdef __vita__
+    vglInitWithCustomSizes(4<<20,960,544,16<<20,48<<20,2<<20,0,SCE_GXM_MULTISAMPLE_NONE);
+#endif
+    glViewport(0,0,960,544);
+    glMatrixMode(GL_PROJECTION);
+    glLoadIdentity();
+    glOrthof(0,960,544,0,-8192,8192);
+    glMatrixMode(GL_MODELVIEW);
+    glLoadIdentity();
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_DEPTH_TEST);
+    glEnable(GL_TEXTURE_2D);
+    glEnableClientState(GL_VERTEX_ARRAY);
+    glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+    glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+    glGenTextures(1,&canvas);
+    glGenTextures(1,&widget);
+}
+
+static int read_exact(gzFile file,void *buf,unsigned bytes){
+    return gzread(file,buf,bytes)==(int)bytes;
+}
+
+#include "vehicles.inc"
+
+static float zoom_level=1,focus_x=480,focus_y=272;
+static int show_clouds=1;
+static GLuint ocean_tex,cloud_tex,sky_tex;
+extern float cc_time;
+#include "flow.inc"
+void cc_camera(float z,float x,float y,int clouds,float a,float b,float length){
+    zoom_level=z;focus_x=x;focus_y=y;show_clouds=clouds;
+    flow_a=a;flow_b=b;flow_period=length;
+}
+static void world_projection(void){
+    float tilt=.10f+(zoom_level-1)*.16f, slope=.000055f+.00020f*(zoom_level-1);
+    float sx=zoom_level/480.f,sy=-zoom_level*cosf(tilt)/272.f;
+    const float camera[]={sx,0,0,0, 0,sy,0,-slope,
+        0,-zoom_level*sinf(tilt)*2.5f/272.f,.008f,.0018f,
+        -sx*focus_x,-sy*focus_y,0,1+slope*focus_y};
+    glMatrixMode(GL_PROJECTION);glPushMatrix();glLoadMatrixf(camera);
+    glMatrixMode(GL_MODELVIEW);
+}
+static void screen_projection(void){glMatrixMode(GL_PROJECTION);glPopMatrix();glMatrixMode(GL_MODELVIEW);}
+static GLuint material_file(const char *path,int width){
+    FILE *f=fopen(path,"rb");if(!f)return 0;
+    size_t n=width*width*4;void *p=malloc(n);GLuint tex=0;
+    if(p && fread(p,1,n,f)==n){glGenTextures(1,&tex);upload(tex,width,width,p,GL_REPEAT);}
+    free(p);fclose(f);return tex;
+}
+int cc_world_load(const char *path){
+    gzFile file=gzopen(path,"rb");
+    unsigned header[3],ntex=0,nbatch=0,loaded=0,total=0;
+    if(!file)return 0;
+    if(!read_exact(file,header,sizeof(header)) || memcmp(header,"CCM1",4))goto fail;
+    ntex=header[1];nbatch=header[2];
+    if(!ntex || ntex>32 || !nbatch || nbatch>2048)goto fail;
+    materials=calloc(ntex,sizeof(*materials));
+    batches=calloc(nbatch,sizeof(*batches));
+    if(!materials || !batches)goto fail;
+    glGenTextures(ntex,materials);
+    loaded=ntex;
+    for(unsigned i=0;i<ntex;i++){
+        unsigned size[2];
+        if(!read_exact(file,size,sizeof(size)) || !size[0] || !size[1] || size[0]>1024 || size[1]>1024)goto fail;
+        unsigned bytes=size[0]*size[1]*4;
+        void *pixels=malloc(bytes);
+        if(!pixels)goto fail;
+        int ok=read_exact(file,pixels,bytes);
+        // The first batch is SeaBed_Plane. Restore the diffuse light contribution before upload.
+        if(ok && i==0){
+            unsigned char *rgb=pixels, lut[256];
+            for(int j=0;j<256;j++)lut[j]=(unsigned char)(255*powf(j/255.f,.72f));
+            for(unsigned j=0;j<bytes;j+=4)for(int c=0;c<3;c++)rgb[j+c]=lut[rgb[j+c]];
+        }
+        if(ok)upload(materials[i],size[0],size[1],pixels,GL_REPEAT);
+        free(pixels);
+        if(!ok)goto fail;
+    }
+    for(unsigned i=0;i<nbatch;i++){
+        struct batch *b=batches+i;
+        unsigned desc[3];
+        if(!read_exact(file,desc,sizeof(desc)) || desc[0]>=ntex || desc[1]>255 ||
+           !desc[2] || desc[2]%3 || desc[2]>65535 || total+desc[2]>500000)goto fail;
+        b->texture=desc[0];b->country=desc[1];b->count=desc[2];
+        total+=b->count;
+        unsigned bytes=b->count*5*sizeof(float);
+        float *vertices=malloc(bytes);
+        if(!vertices)goto fail;
+        if(!read_exact(file,vertices,bytes)){free(vertices);goto fail;}
+        glGenBuffers(1,&b->buffer);
+        glBindBuffer(GL_ARRAY_BUFFER,b->buffer);
+        if(i>=2){
+            // Country mesh winding differs across the exported batches. Orient each face toward the camera.
+            float *lit=malloc(b->count*8*sizeof(float));
+            if(!lit){free(vertices);goto fail;}
+            for(unsigned j=0;j<b->count;j+=3){
+                const float *a=vertices+5*j,*v=a+5,*c=v+5;
+                float dx=v[0]-a[0],dy=v[1]-a[1],dz=(v[2]-a[2])*2.5f;
+                float ex=c[0]-a[0],ey=c[1]-a[1],ez=(c[2]-a[2])*2.5f;
+                float nx=dy*ez-dz*ey,ny=dz*ex-dx*ez,nz=dx*ey-dy*ex;
+                float len=sqrtf(nx*nx+ny*ny+nz*nz);
+                float factor=len>.00001f?(nz>0?-1.f:1.f)/len:0;
+                for(int k=0;k<3;k++){
+                    float *dest=lit+8*(j+k);memcpy(dest,a+5*k,20);
+                    dest[5]=nx*factor;dest[6]=ny*factor;dest[7]=len>.00001f?nz*factor:-1.f;
+                }
+            }
+            glBufferData(GL_ARRAY_BUFFER,b->count*32,lit,GL_STATIC_DRAW);free(lit);
+        }else glBufferData(GL_ARRAY_BUFFER,bytes,vertices,GL_STATIC_DRAW);
+        glBindBuffer(GL_ARRAY_BUFFER,0);
+        free(vertices);
+        if(glGetError()!=GL_NO_ERROR)goto fail;
+    }
+    if(gzgetc(file)!=-1 || !gzeof(file))goto fail;
+    gzclose(file);
+    ocean_tex=material_file(CC_MEDIA "/ocean.rgba",512);
+    sky_tex=material_file(CC_MEDIA "/sky.rgba",512);
+    cloud_tex=material_file(CC_MEDIA "/cloud.rgba",256);
+    if(load_flow() && ocean_tex && cloud_tex)cc_status("Sea flow grid loaded, cloud materials A/B/C/D");
+    else cc_status("Sea flow or cloud materials unavailable");
+    load_vehicles();
+    cc_load_marks(CC_MEDIA "/marks.rgba");
+    batch_count=nbatch;
+    return 1;
+fail:
+    if(batches)for(unsigned i=0;i<nbatch;i++)glDeleteBuffers(1,&batches[i].buffer);
+    if(loaded)glDeleteTextures(loaded,materials);
+    free(batches);free(materials);batches=NULL;materials=NULL;
+    gzclose(file);
+    return 0;
+}
+
+static void textured_quad(const float *coords){
+    glColor4ub(255,255,255,255);
+    glVertexPointer(2,GL_FLOAT,16,coords);
+    glTexCoordPointer(2,GL_FLOAT,16,coords+2);
+    cc_profile_draw();glDrawArrays(GL_QUADS,0,4);
+}
+
+static void quad(void){textured_quad(screen_quad);}
+
+void cc_video_quad(void){glDisable(GL_BLEND);quad();glEnable(GL_BLEND);}
+
+// Upload once before AVPlayer starts. Keep the same frame through decoder
+// shutdown, trophy registration, world load and managed scene construction.
+static GLuint launch;
+int cc_launch_prepare(void){
+    gzFile input=gzopen(CC_MEDIA "/launch.gz","rb");
+    if(!input)return 0;
+    unsigned bytes=960*544*4;
+    unsigned char *rgba=malloc(bytes);
+    if(rgba && read_exact(input,rgba,bytes)){
+        glGenTextures(1,&launch);upload(launch,960,544,rgba,GL_CLAMP_TO_EDGE);
+    }
+    free(rgba);gzclose(input);
+    return launch!=0;
+}
+int cc_launch_draw(void){
+    if(!launch)return 0;
+    glBindTexture(GL_TEXTURE_2D,launch);cc_video_quad();
+    return 1;
+}
+void cc_launch_release(void){
+    if(launch){glDeleteTextures(1,&launch);launch=0;}
+}
+
+void cc_background(const uint32_t *pixels){
+    glDisable(GL_BLEND);
+    glClearColor(0.06f,0.08f,0.11f,1);
+    glClear(GL_COLOR_BUFFER_BIT);
+    upload(canvas,960,544,pixels,GL_CLAMP_TO_EDGE);
+    quad();
+    glEnable(GL_BLEND);
+}
+
+void cc_cached_background(const uint32_t *pixels){
+    static GLuint menu;
+    glDisable(GL_BLEND);
+    if(!menu && pixels){glGenTextures(1,&menu);upload(menu,960,544,pixels,GL_CLAMP_TO_EDGE);}
+    else {
+        glBindTexture(GL_TEXTURE_2D,menu);
+        if(pixels){
+            cc_profile_upload(960*544*4);
+            glTexSubImage2D(GL_TEXTURE_2D,0,0,0,960,544,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+        }
+    }
+    quad();
+    glEnable(GL_BLEND);
+}
+
+void cc_title_background(const uint32_t *pixels){
+    glDisable(GL_BLEND);
+    if(!title){
+        glGenTextures(1,&title);
+        upload(title,960,544,pixels,GL_CLAMP_TO_EDGE);
+    } else glBindTexture(GL_TEXTURE_2D,title);
+    quad();
+    glEnable(GL_BLEND);
+}
+
+static void solid_rect(float x,float y,float w,float h){
+    const float xy[]={x,y,x+w,y,x+w,y+h,x,y+h};
+    glVertexPointer(2,GL_FLOAT,0,xy);
+    cc_profile_draw();glDrawArrays(GL_QUADS,0,4);
+}
+static void solid_start(void){
+    glDisable(GL_TEXTURE_2D);
+    glDisableClientState(GL_TEXTURE_COORD_ARRAY);
+}
+static void solid_end(void){
+    glEnable(GL_TEXTURE_2D);
+    glEnableClientState(GL_TEXTURE_COORD_ARRAY);
+}
+#include "prewarm.inc"
+void cc_game_background(int map){
+    glClearColor(16/255.f,27/255.f,35/255.f,1.f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    if(map){glEnable(GL_BLEND);return;}
+    glEnable(GL_BLEND);
+}
+
+static GLuint marker_sheet,hub_sheet;
+struct bonus_pose {float z,scale,pin_z,pin_scale,shadow_scale;};
+static struct bonus_pose motion[202];
+
+static void bonus_sprite(float *v,int *count,int slot,float x,float y,float w,float h){
+    if(w<.03f || h<.03f || *count>=3*256)return;
+    for(int j=0;j<4;j++){
+        int k=(*count*4+j)*4,right=j==1||j==2,bottom=j>=2;
+        v[k]=x+(right?w:-w);v[k+1]=y+(bottom?h:-h);
+        v[k+2]=((slot%8)*64+.5f+63*right)/512.f;
+        v[k+3]=((slot/8)*64+.5f+63*bottom)/256.f;
+    }
+    ++*count;
+}
+static GLuint spread_sheet;
+static unsigned char burst_colors[29][4];
+static void load_spread(void){
+    if(spread_sheet)return;
+    FILE *f=fopen(CC_MEDIA "/spread.bin","rb");
+    if(!f)return;
+    const unsigned size=1024u*1024u*2;
+    void *p=malloc(size);
+    char magic[4];
+    if(p && fread(magic,4,1,f)==1 && !memcmp(magic,"CCP1",4) &&
+        fread(burst_colors,sizeof(burst_colors),1,f)==1 && fread(p,size,1,f)==1){
+        glGenTextures(1,&spread_sheet);
+        glBindTexture(GL_TEXTURE_2D,spread_sheet);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+        cc_profile_upload(size);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,1024,1024,0,GL_RGBA,GL_UNSIGNED_SHORT_4_4_4_4,p);
+    }
+    free(p);fclose(f);
+}
+// The prefab turns Explode on six frames into the click. Both systems
+// continue after the sphere has disappeared, until DeathCallback at 1.983s.
+static void draw_spread(const int16_t *markers,int count,float *v){
+    if(!spread_sheet)return;
+    int changed=0;
+    for(int i=0;i<count;i++){
+        int id=markers[3*i+2]-1024-202*32;
+        if(id<0 || id>=56*32 || id%32>=29)continue;
+        if(!changed){
+            glBindTexture(GL_TEXTURE_2D,spread_sheet);
+            glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
+            glVertexPointer(2,GL_FLOAT,16,v);
+            glTexCoordPointer(2,GL_FLOAT,16,v+2);
+            changed=1;
+        }
+        int frame=id/32;
+        const unsigned char *tint=burst_colors[id%32];
+        float radius=80.f/zoom_level;
+        for(int j=0;j<4;j++){
+            int right=j==1||j==2,bottom=j>=2;
+            v[j*4]=20+markers[i*3]+(right?radius:-radius);
+            v[j*4+1]=114+markers[i*3+1]-31.43f/zoom_level+(bottom?radius:-radius);
+            v[j*4+2]=((frame%8)*128+0.5f+127*right)/1024.f;
+            v[j*4+3]=((frame/8)*128+0.5f+127*bottom)/1024.f;
+        }
+        glColor4ub(tint[0],tint[1],tint[2],255);
+        cc_profile_draw();glDrawArrays(GL_QUADS,0,4);
+        v+=16;
+    }
+    if(changed){
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+        glColor4ub(255,255,255,255);
+    }
+}
+void cc_load_marks(const char *path){
+    load_spread();
+    unsigned char data[128*32*4];
+    FILE *file=fopen(path,"rb");
+    if(!file)return;
+    unsigned char *pixels=malloc(512*256*4);
+    char magic[4];
+    if(pixels && fread(magic,4,1,file)==1 && !memcmp(magic,"CCB2",4) &&
+        fread(motion,sizeof(motion),1,file)==1 && fread(pixels,512*256*4,1,file)==1){
+        glGenTextures(1,&marker_sheet);upload(marker_sheet,512,256,pixels,GL_CLAMP_TO_EDGE);
+    }
+    free(pixels);fclose(file);
+    file=fopen(CC_MEDIA "/hubs.rgba","rb");
+    if(!file)return;
+    if(fread(data,sizeof(data),1,file)==1){
+        glGenTextures(1,&hub_sheet);upload(hub_sheet,128,32,data,GL_CLAMP_TO_EDGE);
+    }
+    fclose(file);
+}
+void cc_map_marks(const int16_t *markers,int count,int x,int y){
+    static float vertices[3*256*4*4];
+    if(count>256)count=256;
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0,0,960,544);
+    world_projection();
+    if(show_clouds && cloud_tex)draw_clouds();
+    if(hub_sheet){
+        int n=0;
+        for(int i=0;i<count;i++){
+            int t=markers[3*i+2]-600;
+            if(t<0||t>3)continue;
+            float cx=20+markers[i*3],cy=114+markers[i*3+1],r=4.5f/zoom_level;
+            for(int j=0;j<4;j++){
+                int right=j==1||j==2,bottom=j>=2;
+                vertices[n++]=cx+(right?r:-r);vertices[n++]=cy+(bottom?r:-r);
+                vertices[n++]=(32*t+.5f+31*right)/128.f;vertices[n++]=(.5f+31*bottom)/32.f;
+            }
+        }
+        if(n){
+            glColor4ub(255,255,255,255);glBindTexture(GL_TEXTURE_2D,hub_sheet);
+            glVertexPointer(2,GL_FLOAT,16,vertices);glTexCoordPointer(2,GL_FLOAT,16,vertices+2);
+            cc_profile_draw();glDrawArrays(GL_QUADS,0,n/4);
+        }
+    }
+    draw_vehicles(markers,count);
+    if(count && marker_sheet){
+        draw_spread(markers,count,vertices);
+        int quads=0;
+        float unit=1.f/zoom_level;
+        // Submit all shadows first so they never darken a nearby icon.
+        for(int layer=0;layer<2;layer++)for(int i=0;i<count;i++){
+            int packed=markers[3*i+2]-1024;
+            if(packed<0 || packed/32>=202 || packed%32>=29)continue;
+            int slot=packed%32;
+            struct bonus_pose p=motion[packed/32];
+            float cx=20+markers[3*i],cy=114+markers[3*i+1];
+            if(!layer){
+                bonus_sprite(vertices,&quads,31,cx,cy,30*unit*p.shadow_scale,12*unit*p.shadow_scale);
+                continue;
+            }
+            float r=21*unit*p.scale;
+            bonus_sprite(vertices,&quads,slot>=20 && slot<=23?30:29,cx,cy-22*unit*p.pin_z,
+                20*unit*p.pin_scale,12*unit*p.pin_scale);
+            bonus_sprite(vertices,&quads,slot,cx,cy-22*unit*p.z,r,r);
+        }
+        glColor4ub(255,255,255,255);
+        glBindTexture(GL_TEXTURE_2D,marker_sheet);
+        glVertexPointer(2,GL_FLOAT,16,vertices);
+        glTexCoordPointer(2,GL_FLOAT,16,vertices+2);
+        if(quads){cc_profile_draw();glDrawArrays(GL_QUADS,0,quads*4);}
+    }
+    solid_start();glColor4ub(255,255,255,255);
+    solid_rect(x+14,y+114,5,1);solid_rect(x+22,y+114,5,1);
+    solid_rect(x+20,y+108,1,5);solid_rect(x+20,y+116,1,5);
+    glDisable(GL_SCISSOR_TEST);solid_end();screen_projection();
+}
+
+static void draw_terrain(const uint32_t *colors,int selected,int sea){
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(0,0,960,544);
+    glDisable(GL_BLEND);
+    if(!sea){
+        const float sunlight[]={-.42f,-.48f,-.77f,0},diffuse[]={.38f,.37f,.35f,1},ambient[]={.87f,.87f,.88f,1};
+        glLightModelfv(GL_LIGHT_MODEL_AMBIENT,ambient);glLightfv(GL_LIGHT0,GL_POSITION,sunlight);
+        glLightfv(GL_LIGHT0,GL_DIFFUSE,diffuse);glColorMaterial(GL_FRONT_AND_BACK,GL_AMBIENT_AND_DIFFUSE);
+        glEnable(GL_LIGHTING);glEnable(GL_LIGHT0);glEnable(GL_COLOR_MATERIAL);glEnableClientState(GL_NORMAL_ARRAY);
+    }
+    for(unsigned i=sea?0:2;i<(sea?2:batch_count);i++){
+        const struct batch *b=batches+i;
+        int infection=b->country?(int)(colors[b->country]&255)-56:0;
+        if(infection<0)infection=0;
+        if(infection>135)infection=135;
+        int focused=selected && b->country==(unsigned)selected;
+        int xeno=(colors[0]>>24)==0xfe;
+        int ocean=xeno?(int)(colors[0]&255):0;
+        if(i==0)glColor4ub(204+ocean/5,204-ocean/6,209+ocean/12,255);
+        else if(i==1){
+            if(flow_count && flow_period>0 && ocean_tex){draw_flow();continue;}
+            glEnable(GL_BLEND);glColor4ub(255,255,255,51);
+        } else if(b->country){
+            glDisable(GL_BLEND);
+            if(xeno)glColor4ub(245-infection/3,245-infection,focused?185:255,255);
+            else glColor4ub(252,252-infection,focused?199-infection:252-infection,255);
+        } else {
+            glEnable(GL_BLEND);
+            glColor4ub(245,245,245,255);
+        }
+        glBindTexture(GL_TEXTURE_2D,i==1 && ocean_tex?ocean_tex:materials[b->texture]);
+        glBindBuffer(GL_ARRAY_BUFFER,b->buffer);
+        glVertexPointer(3,GL_FLOAT,sea?20:32,NULL);
+        glTexCoordPointer(2,GL_FLOAT,sea?20:32,(void*)(3*sizeof(float)));
+        if(!sea)glNormalPointer(GL_FLOAT,32,(void*)(5*sizeof(float)));
+        cc_profile_draw();glDrawArrays(GL_TRIANGLES,0,b->count);
+        if(i==0 && sky_tex && show_clouds){
+            glEnable(GL_BLEND);glBindTexture(GL_TEXTURE_2D,sky_tex);glColor4ub(220,237,245,114);
+            glMatrixMode(GL_TEXTURE);glPushMatrix();glLoadIdentity();
+            glTranslatef(fmodf(cc_time*.00085f,1.f),fmodf(cc_time*.00032f,1.f),0);
+            glMatrixMode(GL_MODELVIEW);cc_profile_draw();glDrawArrays(GL_TRIANGLES,0,b->count);
+            glMatrixMode(GL_TEXTURE);glPopMatrix();glMatrixMode(GL_MODELVIEW);
+        }
+    }
+    if(!sea){glDisableClientState(GL_NORMAL_ARRAY);glDisable(GL_LIGHTING);glDisable(GL_LIGHT0);glDisable(GL_COLOR_MATERIAL);}
+    glBindBuffer(GL_ARRAY_BUFFER,0);
+    glDisable(GL_SCISSOR_TEST);
+    glEnable(GL_BLEND);
+}
+
+int cc_world_draw(const uint32_t *colors,int selected){
+    static GLuint target,texture;
+    static int tried,previous_selection=-1;
+    static uint32_t previous[256];
+    static float old_x,old_y,old_zoom;
+    static const float upside_down[]={0,0,0,1,960,0,1,1,960,544,1,0,0,544,0,0};
+    if(!batch_count)return 0;
+    if(!tried){
+        tried=1;
+        glGenTextures(1,&texture);
+        glBindTexture(GL_TEXTURE_2D,texture);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_NEAREST);
+        glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,960,544,0,GL_RGBA,GL_UNSIGNED_BYTE,NULL);
+        glGenFramebuffers(1,&target);
+        glBindFramebuffer(GL_FRAMEBUFFER,target);
+        glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,texture,0);
+        GLuint depth;glGenRenderbuffers(1,&depth);glBindRenderbuffer(GL_RENDERBUFFER,depth);
+        glRenderbufferStorage(GL_RENDERBUFFER,GL_DEPTH_COMPONENT16,960,544);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER,GL_DEPTH_ATTACHMENT,GL_RENDERBUFFER,depth);
+        int usable=target && glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE && glGetError()==GL_NO_ERROR;
+        glBindFramebuffer(GL_FRAMEBUFFER,0);
+        if(!usable){
+            glDeleteRenderbuffers(1,&depth);glDeleteFramebuffers(1,&target);glDeleteTextures(1,&texture);target=0;
+        }
+    }
+    world_projection();draw_terrain(colors,selected,1);
+    if(!target){
+        glClear(GL_DEPTH_BUFFER_BIT);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);
+        draw_terrain(colors,selected,0);glDisable(GL_DEPTH_TEST);screen_projection();return 1;
+    }
+    if(old_x!=focus_x || old_y!=focus_y || old_zoom!=zoom_level || previous_selection!=selected || memcmp(previous,colors,sizeof(previous))){
+        glBindFramebuffer(GL_FRAMEBUFFER,target);
+        glClearColor(0,0,0,0);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+        glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);draw_terrain(colors,selected,0);glDisable(GL_DEPTH_TEST);
+        glBindFramebuffer(GL_FRAMEBUFFER,0);
+        old_x=focus_x;old_y=focus_y;old_zoom=zoom_level;
+        previous_selection=selected;memcpy(previous,colors,sizeof(previous));
+    }
+    screen_projection();glEnable(GL_BLEND);
+    glBindTexture(GL_TEXTURE_2D,texture);textured_quad(upside_down);
+    return 1;
+}
+
+void cc_overlay(const uint32_t *pixels){
+    upload(canvas,960,544,pixels,GL_CLAMP_TO_EDGE);
+    quad();
+}
+#include "ui_layer.inc"
+void cc_choose_texture(int id,int revision){texture_id=id;texture_revision=revision;}
+
+static void bind_widget(const unsigned char *pixels,int w,int h){
+    cc_profile_widget(4u*w*h);
+    const unsigned budget=8u<<20,bytes=4u*w*h;
+    if(!texture_id || bytes>budget){
+        upload(widget,w,h,pixels,GL_CLAMP_TO_EDGE);
+        return;
+    }
+    struct cached_texture *empty=NULL;
+    ++clock_tick;
+    for(;;){
+        struct cached_texture *oldest=NULL;
+        for(unsigned i=0;i<sizeof(cache)/sizeof(cache[0]);i++){
+            struct cached_texture *slot=cache+i;
+            if(slot->id==texture_id){
+                if(slot->revision!=texture_revision){
+                    glBindTexture(GL_TEXTURE_2D,slot->name);
+                    cc_profile_upload(bytes);
+                    glTexSubImage2D(GL_TEXTURE_2D,0,0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+                    slot->revision=texture_revision;
+                } else glBindTexture(GL_TEXTURE_2D,slot->name);
+                slot->used=clock_tick;
+                return;
+            }
+            if(!slot->id){empty=slot;continue;}
+            if(!oldest || slot->used<oldest->used)oldest=slot;
+        }
+        if(empty && cache_bytes+bytes<=budget)break;
+        glDeleteTextures(1,&oldest->name);
+        cache_bytes-=oldest->bytes;
+        memset(oldest,0,sizeof(*oldest));
+        empty=oldest;
+    }
+    empty->id=texture_id;empty->revision=texture_revision;
+    empty->used=clock_tick;empty->bytes=bytes;cache_bytes+=bytes;
+    glGenTextures(1,&empty->name);
+    upload(empty->name,w,h,pixels,GL_CLAMP_TO_EDGE);
+}
+void cc_widgets(const unsigned char *pixels,int w,int h,const float *xyuv,const unsigned char *rgba,int count){
+    bind_widget(pixels,w,h);
+    // Sharedassets shader 1641 uses One, OneMinusSrcAlpha. Straight-alpha
+    // sheets use the blend factors of 1638. Restore the default for the HUD.
+    int premultiplied=(texture_revision & 0x40000000)!=0;
+    if(premultiplied)glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
+    glEnableClientState(GL_COLOR_ARRAY);
+    glVertexPointer(2,GL_FLOAT,16,xyuv);
+    glTexCoordPointer(2,GL_FLOAT,16,xyuv+2);
+    glColorPointer(4,GL_UNSIGNED_BYTE,0,rgba);
+    cc_profile_draw();glDrawArrays(GL_QUADS,0,count);
+    glDisableClientState(GL_COLOR_ARRAY);
+    if(premultiplied)ui_blend();
+}
+#include "preview.inc"
+void cc_swap(void){
+    CC_SCOPE(CC_SWAP);
+#ifdef __vita__
+    extern int cc_dialog_active(void);
+    vglSwapBuffers(cc_dialog_active()?GL_TRUE:GL_FALSE);
+#elif defined(CC_DESKTOP)
+    extern void desktop_swap(void);desktop_swap();
+#else
+    glFinish();
+#endif
+}

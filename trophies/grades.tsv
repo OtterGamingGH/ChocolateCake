@@ -1,0 +1,248 @@
+enum	key	title	grade	basis	Steam %	location
+0	A_AssumingDirectControlPC	Assuming Direct Control	B	PS4	21.3	1
+1	A_WormFood	Worm Food	B	PS4	19.4	1
+3	A_NotAnotherZombieGame	Not Another Zombie Game	S	PS4	1.3	1
+4	A_TheGloriousDead	The Glorious Dead	B	PS4	21.5	1
+5	A_InsaneBolt	Insane Bolt	B	PS4	6.3	1
+6	A_CompleteBacteria	Bacteria Victory	B	PS4	65.6	1
+7	A_CompleteVirus	Virus Victory	B	PS4	52.7	1
+8	A_CompleteFungus	Fungus Victory	B	PS4	36.8	1
+9	A_CompleteNeurax	Neurax Worm Victory	B	PS4	33.2	1
+10	A_CompleteParasite	Parasite Victory	B	PS4	31.1	1
+11	A_CompletePrion	Prion Victory	B	PS4	28.7	1
+13	A_CompleteNanoVirus	Nano-Virus Victory	B	PS4	19.0	1
+14	A_CompleteBioWeapon	Bio-Weapon Victory	B	PS4	16.4	1
+15	A_UnlockCheats	Unlock Cheatmodes	S	PS4	10.7	1
+16	A_InvoluntaryWithdrawal	Z Com: Enemy Undead	B	single objective, victory or combo	24.4	1
+17	A_IsItABird	Is it a bird?	B	PS4	3.1	1
+18	A_RedRain	Red Rain	B	PS4	44.6	1
+19	A_ContaminatedPackage	Contaminated Package	B	single objective, victory or combo	4.9	1
+20	A_OlympicSpoiler	Olympic Spoiler	B	PS4	54.5	1
+21	A_RussianNuclearRetaliation	Russian Nuclear Retaliation	S	PS4	1.2	1
+22	A_ChineseNuclearRetaliation	Chinese Nuclear Retaliation	S	rare or multi-step conditions	1.1	2
+23	A_LongShot	Long Shot	B	PS4	62.3	1
+24	A_BrownStreets	Brown Streets	B	PS4	20.2	1
+25	A_Brainzzzz	Brainzzzz	B	PS4	67.1	1
+26	A_PlagueInSpace	Plague in Space	S	PS4	1.0	1
+27	A_EvolveYourDisease	Evolve your disease	B	single objective, victory or combo	90.5	1
+28	A_OinkOink	Oink oink	B	PS4	7.1	1
+29	A_UhOh	Uh Oh	B	PS4	50.5	1
+30	A_PeerPressure	Peer Pressure	B	PS4	12.6	1
+31	A_StalkersDelight	STALKERs delight	S	PS4	41.8	2
+32	A_UseYourHead	Use your head	B	PS4	2.3	2
+33	A_Jaws	Jaws	B	PS4	8.8	2
+34	A_Tasty	Tasty	B	PS4	5.0	2
+35	A_Tank	Tank	B	PS4	5.2	2
+36	A_Boomer	Boomer	B	PS4	2.9	2
+37	A_Runner	Runner	B	PS4	11.7	2
+38	A_Spitter	Spitter	B	PS4	8.5	2
+39	A_WalkingContradiction	Walking Contradiction	B	PS4	6.3	2
+40	A_WhoNeedsDEET	Who needs DEET	S	rare or multi-step conditions	1.4	1
+41	A_NotStarter	Non Starter	S	rare or multi-step conditions	1.1	2
+42	A_DeadEnd	Dead End	S	rare or multi-step conditions	1.1	2
+43	A_BigBang	Big Bang	S	rare or multi-step conditions	1.0	2
+44	A_GettingColder	Getting Colder	S	rare or multi-step conditions	1.0	2
+45	A_ItsATrap	It's a Trap!	S	rare or multi-step conditions	1.1	2
+46	A_RevengeOfOsiris	Revenge of Osiris	S	PS4	1.0	2
+47	A_HideAndSeek	Hide and Seek	S	rare or multi-step conditions	1.0	2
+48	A_TestThis	Test This!	S	rare or multi-step conditions	1.0	2
+49	A_BreatheDeep	Breathe Deep	S	PS4	1.0	1
+50	A_DueDiligence	Due Diligence	S	rare or multi-step conditions	1.0	1
+51	A_BananaSkin	Banana Skin	S	rare or multi-step conditions	1.0	1
+52	A_DontAskMe	Don't Ask Me	S	rare or multi-step conditions	1.0	1
+53	A_BottleSmasher	Bottle Smasher	B	single objective, victory or combo	89.6	1
+54	A_TrojanHorse	Trojan Horse	B	single objective, victory or combo	36.9	1
+55	A_TouchscreenTrash	Touchscreen Trash	B	single objective, victory or combo	10.7	1
+56	A_TheEndPlague	The End Plague	B	single objective, victory or combo	77.1	1
+57	A_RMSWatchList	RMS Watch List	B	PS4	89.3	1
+58	A_PatientWho	Patient Who?	B	PS4	2.5	1
+59	A_FlashMob	Flash Mob	B	single objective, victory or combo	25.3	1
+60	A_IllBeBack	I'll Be Back	B	single objective, victory or combo	23.8	1
+61	A_completeblackdeath	Complete Black Death	S	three biohazards	1.9	1
+62	A_completepirateplague	Complete Pirate Plague	S	three biohazards	1.3	1
+63	A_completexenophobia	Complete Xenophobia	S	three biohazards	1.3	1
+64	A_completevolcanicash	Complete Volcanic Ash	S	three biohazards	1.5	1
+65	A_completeglobalwarming	Complete Global Warming	S	three biohazards	1.2	1
+66	A_completeiceage	Complete Ice Age	S	three biohazards	1.2	1
+67	A_completesovereigndefault	Complete Sovereign Default	S	three biohazards	1.3	1
+68	A_completemirrorearth	Complete Mirror Earth	S	three biohazards	1.3	1
+69	A_completeswineflu	Complete Swine Flu	S	three biohazards	1.2	1
+70	A_completesmallpox	Complete Smallpox	S	three biohazards	1.3	1
+71	A_completegoldenage	Complete Golden Age	S	three biohazards	1.3	1
+72	A_completeshutdowneverything	Complete Shut Down Everything	S	three biohazards	1.3	1
+73	A_completewhocares	Complete Who Cares	S	three biohazards	1.4	1
+74	A_completecreatedequal	Complete Created Equal	S	three biohazards	1.3	1
+75	A_supersparrow	Super Sparrow	G	all-disease challenge or Mega-Brutal streak	0.7	2
+76	A_lavagod	Lava God	G	all-disease challenge or Mega-Brutal streak	0.7	2
+77	A_mrpresident	Mr President	G	all-disease challenge or Mega-Brutal streak	0.7	2
+78	A_UnknownOrigin	Unknown Origin	S	three biohazards	1.3	1
+79	A_NipahVirus	Nipah Virus	S	three biohazards	1.3	1
+80	A_FrozenVirus	Frozen Virus	S	three biohazards	1.6	1
+81	A_ArtificialOrgans	Artificial Organs	S	three biohazards	1.5	1
+82	A_CallPETA	Call PETA	S	rare or multi-step conditions	0.9	2
+83	A_ContagionCancelled	Contagion Cancelled	S	rare or multi-step conditions	0.8	2
+84	A_WhoNeedsScience	Who needs Science	S	rare or multi-step conditions	1.3	2
+85	A_WhoNeedsBrains	Who needs brains	B	single objective, victory or combo	3.4	2
+86	A_INeverAskedForThis	I never asked for this	S	rare or multi-step conditions	0.9	2
+87	A_BacteriaMaster	Bacteria Master	S	Mega-Brutal victory	6.4	1
+88	A_VirusMaster	Virus Master	S	Mega-Brutal victory	6.6	1
+89	A_FungusMaster	Fungus Master	S	Mega-Brutal victory	4.7	1
+90	A_ParasiteMaster	Parasite Master	S	Mega-Brutal victory	4.5	1
+91	A_PrionMaster	Prion Master	S	Mega-Brutal victory	4.4	1
+92	A_NanovirusMaster	Nano-Virus Master	S	Mega-Brutal victory	4.4	1
+93	A_BioweaponMaster	Bioweapon Master	S	Mega-Brutal victory	4.2	1
+94	A_NeuraxMaster	Neurax Master	S	Mega-Brutal victory	5.3	1
+95	A_NecroaMaster	Necroa Master	S	Mega-Brutal victory	4.4	1
+96	A_NormalShuffle	Normal Shuffle	S	five-win streak	0.8	1
+97	A_MegabrutalShuffle	Mega-Brutal Shuffle	G	all-disease challenge or Mega-Brutal streak	0.8	1
+98	A_Bingo	Bingo!	S	five-win streak	0.8	2
+99	A_LotteryWinner	Lottery Winner!	G	all-disease challenge or Mega-Brutal streak	0.8	2
+104	A_apeswillrise	Apes will Rise!	B	single objective, victory or combo	14.4	1
+105	A_thefutureisbright	The Future is Bright	S	PS4	1.1	1
+106	A_notjustaprettyface	Not Just a Pretty Face	B	PS4	6.7	1
+107	A_didimeantodothat	Did I mean to do that?	S	rare or multi-step conditions	1.1	2
+108	A_filmfanatic	Film Fanatic	S	PS4	0.8	1
+109	A_familyfuture	Family. Future.	B	single objective, victory or combo	24.2	2
+110	A_gosimianfaeces	Go Simian-faeces	B	single objective, victory or combo	21.6	2
+111	A_thetraveller	The Traveller	B	single objective, victory or combo	23.8	2
+112	A_evacuape	EvacuApe	B	single objective, victory or combo	23.3	2
+113	A_attackofthedrones	Attack of the Drones	B	single objective, victory or combo	13.7	2
+114	A_apestogetherstrong	Apes. Together. Strong.	B	single objective, victory or combo	5.1	1
+115	A_Exterminape	ExterminApe	B	single objective, victory or combo	18.7	2
+116	A_shouldntkeeppets	Shouldn't Keep Pets	S	rare or multi-step conditions	1.3	2
+117	A_anapeisforlife	An Ape is for Life…	S	rare or multi-step conditions	1.2	2
+118	A_simianmaster	Simian Master	S	Mega-Brutal victory	3.3	1
+119	A_greatescape	Great EscApe	B	single objective, victory or combo	30.6	2
+120	A_noidea	No Idea	B	single objective, victory or combo	3.4	2
+121	A_doitliketheydo	Do it like they do	B	PS4	8.4	2
+122	A_apescreed	Ape's Creed	B	PS4	10.5	2
+123	A_likefliesround	Like flies round…	B	PS4	4.3	2
+124	A_rudeawakening	Rude Awakening	B	PS4	6.5	2
+125	A_redaperedemption	Red Ape Redemption	B	PS4	10.4	2
+126	A_blindgenius	Blind Genius	B	PS4	6.0	2
+127	A_notnecroa	Not Necroa	B	PS4	3.5	2
+128	A_gladossayshi	GLaDOS Says Hi	S	rare or multi-step conditions	1.8	2
+129	A_completesantaslittlehelper	Complete Santa's Little Helper	S	three biohazards	1.7	1
+130	A_completeteleportation	Complete Teleportation	S	three biohazards	1.5	1
+131	A_ultimatechristmas	Ultimate Christmas	B	PS4	2.8	2
+132	A_onthenaughtylist	On The Naughty List	S	rare or multi-step conditions	2.1	2
+133	A_MP_GeneticChallenger	Genetic Challenger 	B	single objective, victory or combo	8.6	excluded
+134	A_MP_GeneticDomination	Genetic Domination	B	single objective, victory or combo	6.4	excluded
+135	A_MP_BetaInfection	Beta Infection	B	single objective, victory or combo	2.4	excluded
+136	A_MP_NdemicInfection	Ndemic Infection	B	single objective, victory or combo	2.4	excluded
+137	A_TutorialComplete	Tutorial	B	single objective, victory or combo	19.3	excluded
+138	A_MP_Brief_Acquaintance	Brief Acquaintance	B	single objective, victory or combo	13.6	excluded
+139	A_MP_One_Night_Stand	One Night Stand	B	single objective, victory or combo	1.9	excluded
+140	A_MP_Friends_With_Benefits	Friends With Benefits	B	single objective, victory or combo	8.6	excluded
+141	A_MP_Comrade_In_Arms	Comrade-in-arms	B	single objective, victory or combo	5.3	excluded
+142	A_MP_BFF	BFF	S	rare or multi-step conditions	0.8	excluded
+143	A_MP_Nuclear_Warfare	Nuclear Warfare	S	rare or multi-step conditions	0.7	excluded
+144	A_Disease_Master	Disease Master	G	PS4	2.8	2
+145	A_Fully_Evolved	Fully Evolved	P	PS4	0.6	2
+146	A_Scenario_Master	Scenario Master	G	PS4	0.8	2
+147	A_PublishedScenario	Published Scenario	B	single objective, victory or combo	1.1	excluded
+148	A_luckofthedevil	Luck of the Devil	S	rare or multi-step conditions	4.6	1
+149	A_heartofdarkness	Heart of Darkness	B	single objective, victory or combo	28.4	1
+150	A_batmobile	Batmobile	B	single objective, victory or combo	32.3	1
+151	A_vampiremaster	Vampire Master	B	PS4	3.5	1
+152	A_bloodpets	Blood Pets	B	single objective, victory or combo	15.9	2
+153	A_purityofthechosen	Purity of the Chosen	B	PS4	19.9	2
+154	A_homesweethome	Home Sweet Home	B	single objective, victory or combo	32.2	1
+155	A_vanhelsingsdoom	Van Helsing's Doom	B	single objective, victory or combo	18.5	1
+156	A_twilightlied	Twilight Lied	B	single objective, victory or combo	33.2	2
+157	A_rockbottom	Rock Bottom	S	rare or multi-step conditions	0.7	2
+158	A_chiroptophobia	Chiroptophobia	S	rare or multi-step conditions	0.7	1
+159	A_waterygrave	Watery Grave	S	rare or multi-step conditions	0.7	2
+160	A_pusexplosion	Pus Explosion	S	rare or multi-step conditions	0.8	2
+161	A_wolfpack	Wolf Pack	S	rare or multi-step conditions	0.7	2
+162	A_iamyourfather	I am your Father	S	rare or multi-step conditions	0.7	1
+163	A_makingamends	Making Amends	S	rare or multi-step conditions	0.7	2
+164	A_greyscale	Greyscale	S	rare or multi-step conditions	0.7	2
+165	A_poweroverwhelming	Power Overwhelming	S	rare or multi-step conditions	0.7	1
+166	A_sadomasicist	Sadomasicist	B	single objective, victory or combo	1.1	2
+167	A_countcountula	Count Countula	S	rare or multi-step conditions	0.8	2
+168	A_mruniverse	Mr. Universe	B	single objective, victory or combo	7.4	2
+169	A_darknight	Dark Night	B	single objective, victory or combo	13.6	2
+170	A_silentbutdeadly	Silent but Deadly	B	single objective, victory or combo	9.8	2
+171	A_dentistsdream	Dentist's Dream	B	single objective, victory or combo	5.2	2
+172	A_uphilliceskating	Uphill Ice Skating	B	single objective, victory or combo	7.2	2
+173	A_evilisapointofview	Evil is a point of view	B	single objective, victory or combo	8.9	2
+174	A_bloodtrumpsall	Blood Trumps All	B	single objective, victory or combo	5.5	2
+175	A_carpejugulum	Carpe Jugulum	B	single objective, victory or combo	6.6	1
+176	A_welcometohellmouth	Welcome to Hellmouth	B	single objective, victory or combo	10.1	2
+177	A_diamondskin	Diamond Skin	B	single objective, victory or combo	6.3	2
+178	A_batcave	Bat Cave	B	single objective, victory or combo	4.8	2
+179	A_essentialvitamins	Essential Vitamins	B	single objective, victory or combo	3.5	2
+180	A_plaguedogs	Plague Dogs	B	single objective, victory or combo	5.0	2
+181	A_NoBrexit	No Brexit	B	single objective, victory or combo	34.6	2
+182	A_BrutalBrexit	Brutal Brexit	B	PS4	0.9	2
+183	A_HardBrexit	Hard Brexit	S	rare or multi-step conditions	1.3	2
+184	A_SoftBrexit	Soft Brexit	B	single objective, victory or combo	3.3	2
+185	A_completemaddcow	Complete Mad Cow Disease	S	three biohazards	1.0	1
+186	A_sushicrisis	Sushi Crisis	B	single objective, victory or combo	3.5	2
+187	A_completeflightclub	Complete Flight Club	S	three biohazards	1.4	1
+188	A_completewhereiseveryone	Complete Where is Everyone?	S	three biohazards	1.4	1
+189	A_kindofabigdeal	Kind Of A Big Deal	B	single objective, victory or combo	1.3	2
+190	A_acoltclassic	A Colt Classic	B	single objective, victory or combo	0.8	2
+191	A_infectingtabletops	Infecting Tabletops	B	single objective, victory or combo	0.9	2
+192	A_sinkingfeelings	Sinking Feelings	B	single objective, victory or combo	0.8	2
+193	A_partyhard	Party Hard	B	single objective, victory or combo	1.4	2
+194	A_takingrisks	Taking Risks	B	single objective, victory or combo	0.9	2
+195	A_catanyoubelieveit	Catan You Believe It?	B	single objective, victory or combo	1.2	2
+196	A_spellingoutsuccess	Spelling Out Success	B	single objective, victory or combo	0.9	2
+197	A_killercombo	Killer Combo	B	single objective, victory or combo	1.0	2
+198	A_anythingbuttrivial	Anything But Trivial	B	single objective, victory or combo	0.9	2
+199	A_welcometothejungle	Welcome To The Jungle!	B	single objective, victory or combo	0.8	2
+200	A_plagueopoly	Plague-opoly	B	single objective, victory or combo	1.1	2
+201	A_awkward	Awkward!	B	single objective, victory or combo	0.9	2
+202	A_completeultimateboardgames	Complete Ultimate Board Games	S	three biohazards	5.1	1
+203	A_completesciencedenial	Complete Science Denial	S	three biohazards	1.3	1
+204	A_thecureisalie	The Cure Is A Lie	B	single objective, victory or combo	2.9	2
+205	A_makingHeatWaves	Making 'heat' waves	B	single objective, victory or combo	0.8	2
+206	A_hackJob	Hack Job	B	single objective, victory or combo	0.7	2
+207	A_gamegate	Gamergate	B	single objective, victory or combo	0.7	2
+208	A_generationalTensions	Generational tension	B	single objective, victory or combo	0.7	2
+209	A_district9	District 9	B	single objective, victory or combo	0.7	2
+210	A_independenceDay	Independence Day	B	single objective, victory or combo	0.7	2
+211	A_lochNessMonster	Loch Ness Monster	B	single objective, victory or combo	0.7	2
+212	A_tooCuteToLie	Too cute to lie	B	single objective, victory or combo	0.9	2
+213	A_filterBubble	Filter bubble	B	PS4	5.1	2
+214	A_postTruthSociety	Post-truth society	B	PS4	1.6	2
+215	A_weLoveFactCheckers	We love fact checkers	B	PS4	1.3	2
+216	A_onTheFence	On the fence	B	single objective, victory or combo	4.2	2
+217	A_bacteriacured	Bacteria Cured!	B	single objective, victory or combo	33.1	1
+218	A_viruscured	Virus Cured!	B	single objective, victory or combo	14.6	1
+219	A_parasitecured	Parasite Cured!	B	single objective, victory or combo	10.2	1
+220	A_funguscured	Fungus Cured!	B	single objective, victory or combo	7.0	1
+221	A_prioncured	Prion Cured!	B	single objective, victory or combo	6.1	1
+222	A_nanoviruscured	Nano-Virus Cured!	B	single objective, victory or combo	5.3	1
+223	A_bioweaponcured	Bio-Weapon Cured!	S	rare or multi-step conditions	3.2	1
+224	A_antivaxxer	Anti Vaxxer	B	PS4	4.5	1
+225	A_doomsdaysave	Doomsday Save	B	PS4	3.3	1
+226	A_iwillfindyou	I will find you	B	single objective, victory or combo	50.9	1
+227	A_shutdowneverything	Shut down everything	B	single objective, victory or combo	5.2	1
+228	A_inittogether	In it together	B	single objective, victory or combo	12.2	1
+229	A_humanswerentmeanttofly	Humans weren't meant to fly	B	PS4	4.4	1
+230	A_wereheretohelp	We're here to help	B	single objective, victory or combo	17.4	1
+231	A_reportthyneighbour	Report thy neighbour	B	single objective, victory or combo	14.6	1
+232	A_happyfrogs	Happy Frogs	B	single objective, victory or combo	8.5	1
+233	A_rulesareforlosers	Rules are for losers	B	single objective, victory or combo	5.7	1
+234	A_weaponx	Weapon X	B	single objective, victory or combo	3.4	1
+235	A_frozenviruscured	Frozen Virus Cured!	B	PS4	4.6	1
+236	A_supportbubble	Support Bubble	B	PS4	3.7	1
+237	A_snowway	Snow Way	B	PS4	1.8	1
+238	A_icefind	Ice Find	B	PS4	1.8	1
+239	A_freezethingshappen	Freeze things happen	B	PS4	3.7	1
+243	A_XenolithWin	Diamonds Are Forever	B	PS4	28.1	1
+244	A_XenolithAI	Hello, World!	B	PS4	3.9	1
+245	A_XenolithSeed	To Infinity and Beyond	B	PS4	4.7	1
+246	A_XenolithSignal	Phone Home	B	PS4	4.0	1
+247	A_therecanbeonlyone	There Can Be Only One	B	PS4	5.6	1
+248	A_onevisiononepurpose	One Vision, One Purpose	B	PS4	7.8	1
+249	A_winterhascome	Winter Has Come	B	PS4	6.7	1
+250	A_coopmode	Co-Op Mode	B	PS4	6.0	excluded
+251	A_highwaytohell	Highway to Hell	B	PS4	8.9	1
+252	A_thinningtheherd	Thinning the Herd	B	PS4	4.0	1
+253	A_connectthedots	Connect the Dots	B	PS4	5.1	1
+254	A_outoftheblue	Out of the Blue	B	PS4	4.2	1
+255	A_gottahandittoyou	Gotta Hand It to you	B	PS4	0.4	1

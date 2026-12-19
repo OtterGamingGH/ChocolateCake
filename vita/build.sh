@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Usage: build.sh extracted-toolchain mono-include-directory stage-directory result.vpk [result-data.zip]
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+tc=$(realpath "$1")
+inc=$(realpath "$2")
+stage=$(realpath "$3")
+vpk=$(realpath -m "$4")
+data_zip=$(realpath -m "${5:-${vpk%.vpk}-data.zip}")
+: "${VITASDK:?Set VITASDK to the VitaSDK prefix}"
+export PATH="$VITASDK/bin:$PATH"
+common="$VITASDK/share/gcc-arm-vita-eabi/samples/common"
+build=$(mktemp -d)
+trap 'rm -rf "$build"' EXIT
+cd "$build"
+tar -xOf "$tc/licenses/vitaGL-76f43e6-source.tar.xz" vitaGL-76f43e6/source/vitaGL.h >vitaGL.h
+mkdir -p "$stage/sce_sys" "$stage/licenses"
+cp "$here"/{certifi-LICENSE,curl-COPYING,mbedtls-LICENSE,zstd-LICENSE} "$stage/licenses/"
+cp "$here/mozilla.pem" "$stage/sce_sys/media/"
+cp "$tc/licenses/"vitaGL-* "$stage/licenses/"
+cp "$here/../hybrid/LICENSE" "$stage/licenses/Radical-LICENSE"
+cp "$tc/licenses/Mono-LICENSE" "$stage/licenses/"
+sed -n '/^This software is available under 2 licenses/,/^\*\//p' "$here/vendor/stb_truetype.h" |
+    sed '$d' >"$stage/licenses/stb_truetype.txt"
+cp -r "$tc/mono/lib" "$tc/mono/etc" "$stage/"
+python3 "$here/../tools/trophy_pack.py" "$stage"
+version=$(python3 "$here/../tools/vita_package.py" "$stage" "$build")
+flags=(-DCC_PACK_VERSION=\"$version\" -I"$stage/vita-compact" -DCC_RADICAL -DCC_REQUIRE_CAPUNLOCKER="${CC_REQUIRE_CAPUNLOCKER:-1}" -I"$build" -O2 -fno-short-enums -ffunction-sections -fdata-sections -I"$inc" -I"$common" -I"$stage")
+if [[ ${CC_PROFILE:-0} == 1 ]]; then flags+=(-DCC_PROFILE); fi
+for file in "$here/check_data.c" "$here/intro.c" "$here/trophies.c" "$here/profile.c" "$common/debugScreen.c" "$here/main.c" "$here/name_input.c" "$here/frontend.c" "$here/runtime.c" "$here/menu_assets.c" "$here/graphics.c" "$here/audio.c" "$here/font.c"; do
+  arm-vita-eabi-gcc "${flags[@]}" -c "$file" -o "$(basename "$file").o"
+done
+for unit in latch input/input core/log; do
+  arm-vita-eabi-g++ -D_GNU_SOURCE -std=gnu++20 -O2 -ffunction-sections -fdata-sections -fno-short-enums -I"$here/../hybrid" -c "$here/../hybrid/$unit.cpp" -o "$(basename "$unit").o"
+done
+if [[ -f "$stage/plugin/cache-vita.o" && "$stage/plugin/cache-vita.o" -nt "$stage/plugin/translated.c" && "$stage/plugin/cache-vita.o" -nt "$stage/plugin/exports.h" && "$stage/plugin/cache-vita.o" -nt "$here/../plugin/machine.h" ]];then cp "$stage/plugin/cache-vita.o" plugin.o; else arm-vita-eabi-gcc -w -O1 -ffp-contract=off -fno-short-enums -I"$here/../plugin" -c "$stage/plugin/translated.c" -o plugin.o; cp plugin.o "$stage/plugin/cache-vita.o"; fi
+wraps=()
+if [[ ${CC_PROFILE:-0} == 1 ]]; then wraps+=(-Wl,--wrap=fread); fi
+for fn in open fopen stat lstat access mkdir rmdir unlink remove rename opendir chdir chmod truncate utime utimes realpath getcwd mono_threads_state_poll; do
+  wraps+=("-Wl,--wrap=$fn")
+done
+arm-vita-eabi-g++ -Wl,-q,-z,nocopyreloc,--no-enum-size-warning,--gc-sections,--defsym,__sce_headroom=0x10000 \
+  "${wraps[@]}" *.o -L"$tc/lib" -Wl,--start-group -lvitanative -lvita-sampler -lmonosgen-2.0 -lvitashim \
+  -lkubridge_stub_weak -lSceKernelDmacMgr_stub -lSceLibKernel_stub -lSceKernelThreadMgr_stub \
+  -lSceSysmodule_stub -lSceAppMgr_stub -lSceRtc_stub -lSceDisplay_stub -lSceCtrl_stub -lSceTouch_stub \
+  -lvitaGL -lvitashark -lSceShaccCgExt -lmathneon -lSceShaccCg_stub -lSceGxm_stub -lSceCommonDialog_stub -lSceSysmem_stub -lSceKernelModulemgr_stub -lSceAppUtil_stub -lSceNpTrophy_stub -lSceAvPlayer_stub -lSceAudio_stub -ltaihen_stub -lScePgf_stub -lScePower_stub -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lzstd -lSceNet_stub -lSceNetCtl_stub -lz -lpthread -lm -lc -lstdc++ -Wl,--end-group -o player.elf
+cp player.elf "$stage/player.elf"
+vita-elf-create -s player.elf player.velf
+vita-make-fself -c player.velf "$stage/eboot.bin"
+vita-mksfoex -s TITLE_ID=CHOC00001 -s APP_VER="$version" -d ATTRIBUTE2=12 "Plague Inc : Evolved" "$stage/sce_sys/param.sfo"
+python3 "$here/../tools/vita_package.py" "$stage" "$build" --pack "$vpk" "$data_zip"

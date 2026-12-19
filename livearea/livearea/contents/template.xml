@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<livearea style="ad0" format-ver="01.00" content-rev="1">
+	<livearea-background>
+		<image>bg0.png</image> 
+	</livearea-background>
+
+	<frame id='frame1' multi='o' autoflip='1' >
+		<liveitem>
+			<target>psla:eboot</target>
+			<image align="center" valign="center" origin="frame" x="0" y="80" width="560" height="316">startup.png</image> 
+			<text origin="background" align="right" valign="bottom" line-align="right" text-valign="bottom" margin-right="43" margin-bottom="44">
+				<str size="18" bold="off" shadow="on" color="#ffffff">PORT BY
+                OTTER
+                PORTS</str>
+			</text>
+		</liveitem>
+	</frame>
+
+</livearea>
