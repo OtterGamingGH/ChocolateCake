@@ -22,29 +22,47 @@ static class AotPreserve {
             if(x.Argument.Value is TypeReference) visit((TypeReference)x.Argument.Value);
     }
     static void Main(string[] args) {
-        if(args.Length!=2)throw new ArgumentException("Expected bound Assembly-CSharp.dll and fresh preserve-list path");
+        if(args.Length!=3)throw new ArgumentException("Expected bound Assembly-CSharp.dll and fresh preserve-list and attribute-anchor paths");
         using(var mod=ModuleDefinition.ReadModule(args[0])) {
             if(mod.Assembly.Name.Name!="Assembly-CSharp")throw new InvalidDataException("Expected the bound game assembly");
             var roots=new SortedSet<string>(StringComparer.Ordinal);
             var visited=new HashSet<string>(StringComparer.Ordinal);
+            var xmlAttributes=new SortedSet<string>(StringComparer.Ordinal);
             Action<TypeReference> visit=null;
+            Action<CustomAttribute> readAttribute=a=>{
+                var name=a.AttributeType.FullName;
+                if(name.StartsWith("System.Xml.Serialization.Xml",StringComparison.Ordinal)
+                    && name.EndsWith("Attribute",StringComparison.Ordinal)) {
+                    if(name.Any(ch=>!(char.IsLetterOrDigit(ch)||ch=='.'||ch=='_')))
+                        throw new InvalidDataException("Unexpected XML attribute name");
+                    xmlAttributes.Add(name);
+                }
+                VisitTypes(a,visit);
+            };
             visit=reference=>{
                 var generic=reference as GenericInstanceType;
                 if(generic!=null)foreach(var a in generic.GenericArguments)visit(a);
                 var shape=reference as TypeSpecification;
                 var type=mod.GetType(shape==null?reference.FullName:shape.ElementType.FullName);
-                if(type==null || !visited.Add(type.FullName)||type.IsEnum||type.IsInterface)return;
+                if(type==null || !visited.Add(type.FullName)||type.IsInterface)return;
+                foreach(var a in type.CustomAttributes)readAttribute(a);
+                if(type.IsEnum){
+                    foreach(var f in type.Fields.Where(f=>f.IsLiteral))
+                        foreach(var a in f.CustomAttributes)readAttribute(a);
+                    return;
+                }
                 foreach(var c in type.Methods.Where(m=>m.IsConstructor&&!m.IsStatic&&m.IsPublic&&m.Parameters.Count==0))
                     Add(roots,type,c);
-                foreach(var f in type.Fields.Where(f=>f.IsPublic&&!f.IsStatic&&!Ignore(f))){
-                    visit(f.FieldType);foreach(var a in f.CustomAttributes)VisitTypes(a,visit);
+                foreach(var f in type.Fields.Where(f=>f.IsPublic&&!f.IsStatic)){
+                    foreach(var a in f.CustomAttributes)readAttribute(a);
+                    if(!Ignore(f))visit(f.FieldType);
                 }
                 foreach(var p in type.Properties.Where(p=>p.GetMethod!=null&&p.GetMethod.IsPublic&&
-                    p.SetMethod!=null&&p.SetMethod.IsPublic&&p.Parameters.Count==0&&!Ignore(p))){
+                    p.SetMethod!=null&&p.SetMethod.IsPublic&&p.Parameters.Count==0)){
+                    foreach(var a in p.CustomAttributes)readAttribute(a);
+                    if(Ignore(p))continue;
                     Add(roots,type,p.GetMethod);Add(roots,type,p.SetMethod);visit(p.PropertyType);
-                    foreach(var a in p.CustomAttributes)VisitTypes(a,visit);
                 }
-                foreach(var a in type.CustomAttributes)VisitTypes(a,visit);
             };
             var schema=mod.GetType("AllEvents");
             if(schema==null)throw new InvalidDataException("Missing AllEvents XML model");
@@ -60,9 +78,24 @@ static class AotPreserve {
                 }
             }
             if(!roots.Contains("[Assembly-CSharp]GameEvent::.ctor"))throw new InvalidDataException("Missing public GameEvent constructor");
+            if(!xmlAttributes.Contains("System.Xml.Serialization.XmlIgnoreAttribute"))
+                throw new InvalidDataException("Expected XmlIgnore in the event schema");
+            // dn2cpp may keep attribute type names but omit the actual reflection
+            // rows and factories unless the app names their CLR types. Root
+            // these metadata demands in the AOT-only stage, without changing
+            // the loader, attributes, or authored event XML at runtime.
+            roots.Add("[ChocolateCake.AotXmlMetadata]AotXmlMetadata::Keep");
+            using(var output=new StreamWriter(new FileStream(args[2],FileMode.CreateNew,FileAccess.Write))){
+                output.WriteLine("public static class AotXmlMetadata {");
+                output.WriteLine("public static bool Keep(System.Reflection.MemberInfo member) {");
+                output.WriteLine("bool present=false;");
+                foreach(string name in xmlAttributes)
+                    output.WriteLine("present |= System.Attribute.IsDefined(member,typeof("+name+"));");
+                output.WriteLine("return present; } }");
+            }
             using(var output=new StreamWriter(new FileStream(args[1],FileMode.CreateNew,FileAccess.Write)))
                 foreach(string line in roots)output.WriteLine(line);
-            Console.WriteLine("AOT reflection preservation roots: "+roots.Count);
+            Console.WriteLine("AOT reflection roots: "+roots.Count+"; XML attribute types: "+xmlAttributes.Count);
         }
     }
 }

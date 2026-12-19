@@ -86,4 +86,11 @@ in-game HUD, then stopped at campaign start. Reflection could not invoke
 eight country setters, and the XML serializer could not find the event
 constructor. The AOT staging tool now emits a narrow preserve list for those
 setters and the event schema. That list measured 51,951 accepted bodies with
-zero compiler gaps; it still needs a fresh game link and gameplay retest.
+zero compiler gaps. The subsequent Linux build passed Settings, but Classic
+and Xenolith failed when the serializer did not see `XmlIgnore` on a
+runtime-only field despite its type name being listed in metadata. The
+AOT staging tool now also generates a private metadata anchor for the seven
+XML attributes declared on the schema. The emitted compiler metadata now
+contains the ignored field's attribute factory and the original XML root's
+attribute; no data or game rule is patched around the serializer. A linked
+campaign retest is still required.
