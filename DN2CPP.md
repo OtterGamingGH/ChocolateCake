@@ -60,3 +60,27 @@ Steamworks accounted for 57 gaps in this run.
 
 The audit still exits nonzero. No AOT ChocolateCake build is ready, and the
 normal Mono build should remain the default.
+
+## Steamworks callback flag
+
+After applying Radical's patch to its pinned dn2cpp checkout, apply
+[`dn2cpp-pinvoke-boolref.patch`](tools/patches/dn2cpp-pinvoke-boolref.patch)
+to the same checkout and rebuild the Radical CLI. The patch passes an
+independent native-width temporary for supported Boolean ref/out parameters.
+It initializes out-only values to zero, writes back a normalized Boolean, and
+leaves ambiguous `[In]`-only by-reference annotations unsupported.
+
+On the combined stage, `Steamworks.CallbackDispatcher.RunFrame` now emits:
+51,758 accepted bodies and 61 gaps, including 56 in Steamworks. Only this
+one gap disappeared; there were no new gaps. The remaining reports still
+include 54 diagnostics that cite the `UTF8StringHandle` marshaling boundary.
+This is not Steamworks service support for Vita.
+
+Run `bash tests/dn2cpp_boolref/run.sh` with the patched CLI for the Linux
+fixture. It compares .NET's native calls to the emitted C++ with default
+32-bit output, unsigned byte ref, and signed byte output. With VitaSDK,
+`bash tests/dn2cpp_boolref/build-vita.sh /path/to/new-output` builds the same
+emitted call sites and C functions as a VPK. Title `CCAO00002` wrote
+`CC_AOT_BOOLREF_PASS` on Vita3K 4696. A separate [synthetic managed startup
+fixture](tests/dn2cpp_vita_fixture/README.md) also reached exit 0 on Vita3K.
+Neither fixture loads game data or verifies ChocolateCake gameplay.

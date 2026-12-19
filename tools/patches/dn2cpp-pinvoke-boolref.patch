@@ -1,0 +1,79 @@
+--- a/src/Dn2Cpp.Transpiler/CppTypes.cs
++++ b/src/Dn2Cpp.Transpiler/CppTypes.cs
+@@ -285,6 +285,7 @@
+         // byref is already StorageOf(element)* = the native element pointer, so the call
+         // site just casts it. Parameter position only (a byref return is a carve-out);
+         // ref bool/char are excluded (their width/charset marshalling needs a temp).
++        : !isReturn && IsPInvokeByRefBool(t) ? "int32_t*"
+         : !isReturn && t.Kind == TypeKind.ByRef && PInvokeByRefNativeType(t.Element!) is { } brn ? brn
+         // A ref/out/in of a non-blittable but marshalable value struct (string/bool/
+         // blittable/nested-blittable fields) -> a pointer to its native-layout marshalling
+@@ -344,9 +345,15 @@
+             return "void*";
+         if (t.Kind == TypeKind.Primitive && t.Primitive == PrimitiveTypeCode.Boolean)
+             return BoolMarshalCType(u);
++        if (!isReturn && IsPInvokeByRefBool(t))
++            return BoolMarshalCType(u) is { } nativeBool ? nativeBool + "*" : null;
+         return null;
+     }
+
++    public static bool IsPInvokeByRefBool(TypeDesc t) =>
++        t.Kind == TypeKind.ByRef &&
++        t.Element is { Kind: TypeKind.Primitive, Primitive: PrimitiveTypeCode.Boolean };
++
+     /// <summary>The native C type a bool <c>[MarshalAs]</c> width forces — <c>I1</c>/<c>U1</c>
+     /// = a 1-byte C bool, <c>Bool</c> = the 4-byte Win32 BOOL (the default) — or null for any
+     /// other <c>UnmanagedType</c> (<c>VariantBool</c> is a COM carve-out). Shared by
+--- a/src/Dn2Cpp.Transpiler/MethodCompiler.Newobj.cs
++++ b/src/Dn2Cpp.Transpiler/MethodCompiler.Newobj.cs
+@@ -186,6 +186,7 @@
+         // shapes don't post-process their args.
+         var sbWritebacks = new List<(string sb, string buf, bool unicode)>();
+         var byrefStrWritebacks = new List<(string slot, string tmp, string inbuf, int enc)>();
++        var byrefBoolWritebacks = new List<(string slot, string native)>();
+         // An Ansi char[] marshalled to an [In,Out]/[Out] native buffer records (array,
+         // buffer) so the buffer is decoded back into the array after the call.
+         var charArrWritebacks = new List<(string arr, string buf)>();
+@@ -396,6 +397,24 @@
+                 args[i] = $"(void**)&{tmp}";
+                 byrefStrWritebacks.Add((slot, tmp, inbuf, (int)strEnc));
+             }
++            else if (CppTypes.IsPInvokeByRefBool(pts[i]))
++            {
++                string managedSlotType = CppTypes.Of(pts[i]);
++                string slot = NewTemp(managedSlotType);
++                Emit($"{slot} = {Cast(e, managedSlotType)};");
++                string nativeType = (ma is { } mask ? CppTypes.BoolMarshalCType(mask) : null) ?? "int32_t";
++                string native = NewTemp(nativeType);
++                var (hasIn, hasOut) = PInvokeParamInOut(callee, i);
++                // Mono and .NET disagree about write-back for [In]-only
++                // byref bool. Do not silently choose a behavior for Unity.
++                if (hasIn && !hasOut)
++                    throw new NotSupportedException(Where($"parameter {i} [In]-only byref Boolean has different Mono and .NET write-back semantics"));
++                // Default ref is In+Out; [Out]-only starts at zero. Never
++                // let the native ABI write directly into managed storage.
++                Emit($"{native} = {((hasIn || !hasOut) ? $"*{slot} != 0 ? 1 : 0" : "0")};");
++                args[i] = $"&{native}";
++                byrefBoolWritebacks.Add((slot, native));
++            }
+             else if (pts[i].Kind == TypeKind.ByRef
+                 && CppTypes.PInvokeByRefNativeType(pts[i].Element!) is { } brt)
+                 // A ref/out/in of a blittable type:.NET pins the location and
+@@ -490,6 +509,8 @@
+         // string's native pointer is decoded + conditionally freed into its ByRef slot.
+         void EmitPostCallWritebacks()
+         {
++            foreach (var (slot, native) in byrefBoolWritebacks)
++                Emit($"*{slot} = {native} != 0 ? 1 : 0;");
+             foreach (var (sb, buf, uni) in sbWritebacks)
+                 Emit($"dn2cpp_pinvoke_sb_from_buffer({sb}, {buf}, {(uni ? 1 : 0)});");
+             foreach (var (slot, tmp, inbuf, enc) in byrefStrWritebacks)
+@@ -508,7 +529,7 @@
+                 Emit($"dn2cpp_marshalout_{name}(&{nloc}, {mptr}, &{insnap});");
+         }
+
+-        if (setLastError || sbWritebacks.Count > 0 || byrefStrWritebacks.Count > 0
++        if (setLastError || sbWritebacks.Count > 0 || byrefStrWritebacks.Count > 0 || byrefBoolWritebacks.Count > 0
+             || charArrWritebacks.Count > 0 || strArrWritebacks.Count > 0
+             || structMarshalWritebacks.Count > 0)
+         {
