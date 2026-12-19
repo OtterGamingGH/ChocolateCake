@@ -65,6 +65,13 @@ target_compile_options(cake-aot-vita PRIVATE -O1 -fno-short-enums -ffunction-sec
 target_link_directories(cake-aot-vita PRIVATE "${CAKE_TOOLCHAIN}/lib")
 target_link_options(cake-aot-vita PRIVATE ${RADICAL_DN2CPP_LINK_OPTIONS}
     "-Wl,--wrap=_Z22dn2cpp_pinvoke_resolvePKcS0_S0_ii")
+# Use the same frame/phase counters as the Mono Vita build, with native GC
+# counters. Keep instrumentation out of the default gameplay package.
+option(CC_PROFILE "Log diagnostic frame, render and audio counters" OFF)
+if(CC_PROFILE)
+    target_compile_definitions(cake-aot-vita PRIVATE CC_PROFILE=1)
+    target_link_options(cake-aot-vita PRIVATE "-Wl,--wrap=fread")
+endif()
 target_link_libraries(cake-aot-vita -Wl,--start-group cake_generated dn2cpp_vita_runtime dn2cpp_vita_gc
     -Wl,--whole-archive pthread -Wl,--no-whole-archive vitaGL vitashark SceShaccCgExt mathneon z curl mbedtls mbedx509 mbedcrypto zstd
     kubridge_stub_weak taihen_stub SceKernelDmacMgr_stub SceLibKernel_stub SceKernelThreadMgr_stub

@@ -99,6 +99,15 @@ The separate Classic replay still showed stalls up to 22.4 s, so startup
 improvement does not imply an in-game frame-rate improvement. No hardware
 performance number is available.
 
+To collect comparable hardware diagnostics, build AOT with
+`-DCC_PROFILE=ON` and Mono with `CC_PROFILE=1`. Both report `PROFILE` lines
+every 60 frames in `ux0:data/ChocolateCake/runtime.log`. Use the same Vita,
+clock settings, data pack, and actions; separate title/menu from campaign.
+Compare median and p95 frame time (lower is better), stalls over the 33 ms
+budget, NGUI work, draw/texture activity, and audio starvation. Save each
+log before starting the other build. These builds are for measurement only;
+the option is off by default.
+
 An opt-in launch-picture compiler and persistent cache is available to either
 runtime. Use `-DCC_OPEN_LAUNCH_INPUTS=/path/to/open-inputs` for the AOT CMake
 build. See [shader fixture scope and preparation](tests/open_launch_shader/README.md).
@@ -144,3 +153,20 @@ Classic day 9 and Xenolith day 3 save/reload with the original format and
 no Mono fallback. The full retest passed all 35 routes, including save/load,
 overwrite, saved-quit, and setup/back for 36 official scenarios. These
 are native Linux results, not full Vita3K or physical Vita campaign results.
+
+### Matched Linux Classic smoke
+
+We ran `run.sh --mono --probe` and `run.sh --aot --probe` on the same
+software-rendered Linux host, with one warmup each and three timed runs
+per build in alternating order. Each run started a fresh save profile,
+used the same external data and replay inputs, and passed the save/reload
+check. Wall-clock medians from process launch:
+
+| Build | Title | Started campaign | Save and reload marker |
+| --- | ---: | ---: | ---: |
+| Mono | 0.74 s | 1.95 s | 4.36 s |
+| AOT | 0.50 s | 1.69 s | 5.43 s |
+
+AOT reached the title sooner but took longer to complete this particular
+save/reload replay. This trace also renders captures and performs disk I/O.
+It does not measure typical gameplay FPS or isolate the save routine.

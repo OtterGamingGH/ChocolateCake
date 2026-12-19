@@ -26,7 +26,6 @@ static uint64_t change,phase[CC_PHASES],last,total;
 static uint64_t poll_us[CC_PROFILE_WINDOW];
 static int clock_started;
 static unsigned frames,draws,uploads,texture_bytes,vertices,ngui_vbo_draws,ngui_vbo_uploads,ngui_client_bytes,largest,over,glyphs;
-static unsigned ngui_vbo_draws,ngui_vbo_uploads,ngui_client_bytes;
 static unsigned audio_bytes,audio_misses,audio_worst,output_reads;
 void cc_profile_output_read(unsigned bytes){__atomic_fetch_add(&output_reads,bytes,__ATOMIC_RELAXED);}
 void cc_phase(int id){
