@@ -104,3 +104,28 @@ Vita3K. A separate input fixture with the same managed and native
 game code warmed the picker, launched Classic, infected Algeria,
 saved on day 9, quit, and restored day 9. This does not close
 physical-device, audio, or other reported HUD and progression issues.
+
+## RC3 HUD and animation repair
+
+The normal RC3 VPK SHA-256 is
+`a88adfdd911506fcbbc7489036e02a493fcde154bb9896ada8b33ed153b5a364`.
+Use the same 937 data as RC2; this candidate changes the executable
+only. Source for this binary is pinned at
+[`656f9ac`](https://github.com/OtterGamingGH/ChocolateCake/commit/656f9ac115eaafb90d2af8b29c168eed81a1b67e).
+
+- The normal RC3 VPK booted to the original title in stock Vita3K.
+  A separate input-only replay using the same game code browsed the
+  warmed Classic picker, infected Algeria, saved, quit, and restored
+  day 9. Touching each original speed collider selected its matching
+  indicator: Play, Fast, Faster, and Pause.
+- The Linux tests exercised moving and queued News, the speed indicators,
+  and mode preview animations. Stationary Settings still skipped
+  unnecessary swaps. Two simultaneous bursts draw at their own
+  positions, and legacy local awards can be imported without replacing
+  saves. This is not a physical trophy unlock test.
+- The startup image black interval remains open. The movie reaches the
+  desktop decoder; a clean Vita3K configuration could not start AVPlayer.
+  A real Vita report separately reached movie open but timed out with
+  zero decoded video frames. Do not equate the two failures, or report
+  the intro as fixed. Full-screen red on bubble pop and infection/DNA
+  parity on the reported physical route also remain open.
