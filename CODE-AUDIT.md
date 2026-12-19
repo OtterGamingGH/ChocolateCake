@@ -90,6 +90,32 @@ The tree contains a license and third-party notices under `hybrid/`, but no root
 
 **Recommended approach:** ask the original project owner to confirm the intended project license and attribution wording before adding a root license. Keep component-specific licenses and notices intact. Do not modify or relocate third-party notices as part of a formatting pass.
 
+### AUD-007 — No shared language-format configuration was found
+
+**Priority:** Medium  
+**Files:** repository root and language-specific source directories
+
+The tracked tree does not contain a root `.editorconfig`, `.clang-format`, `.clang-tidy`, Python formatter/linter configuration, pre-commit configuration or shared requirements file. The only CMake files are local test/fixture build definitions.
+
+**Why it matters:** the quality guide asks contributors to follow the established style, but there is no machine-readable baseline for editors or automated checks. This leaves style enforcement to each contributor and agent.
+
+**Recommended approach:** establish language-specific conventions first, then add a conservative `.editorconfig` and narrowly scoped formatter/linter configuration. Keep C/C++ and C# formatting changes separate, pin tool versions and avoid reformatting vendor or generated files. Do not introduce a formatter that rewrites compatibility-sensitive source without reviewing the diff.
+
+**Validation required:** run format/lint checks on a small representative sample, review the output and confirm no generated or third-party files are included.
+
+### AUD-008 — The native logger has test hooks but no dedicated logger test was found
+
+**Priority:** High  
+**Files:** `hybrid/core/log.cpp`, `hybrid/core/log.h`, `tests/`
+
+The native logger exposes test hooks for device writes, writer startup failure, condition-variable notifications, queue contention and emergency-path state. The inspected test tree contains no dedicated logger test source, and the inspected host test harness does not call these hooks.
+
+**Why it matters:** the logger has complex concurrency and emergency behavior. Its guarantees are important to crash diagnostics, but the key failure modes are not visibly covered by a dedicated test in the repository inventory.
+
+**Recommended approach:** add a standalone native logger test target that exercises partial writes, failed writes, queue saturation, NOWAIT drops, writer-start failure, flush/close ordering, emergency entry, concurrent callers and plain-text output. Keep tests deterministic with the existing hooks. Do not change the logger implementation as part of adding the tests unless a test demonstrates a specific defect.
+
+**Validation required:** run the logger tests repeatedly under host sanitizers where supported, then run the native Vita build and a focused Vita smoke test.
+
 ### AUD-006 — Ignore rules are minimal and should be checked against accidental local inputs
 
 **Priority:** Medium  
@@ -145,6 +171,7 @@ The audit is complete only when:
 | 1 | Recursive tree inventory, branch/upstream comparison, README and contributor guidance, representative native/C#/Python/build/logger files | Initial findings AUD-001 through AUD-006 recorded; audit remains in progress. |
 | 2 | Agent instruction files and README navigation | Updated 16 agent instruction entry points to reference the shared quality standard; added this audit report to README navigation. No source code changed. |
 | 3 | Logger API/output, representative C/C++/C#/Python/plugin/build files, test-tree inventory, CI and license inventory | Confirmed the logging contract mismatch, representative readability hotspots, 165 test-directory files, no GitHub Actions workflow and no root license. Agent instruction cleanup is recorded. No compilation or test execution was performed. |
+| 4 | Formatting/lint configuration inventory and logger test-hook coverage | No shared formatter/linter configuration was found. Logger test hooks exist, but no dedicated logger test source or use of those hooks was found in the inspected test harness. Findings AUD-007 and AUD-008 added. |
 
 
 ## 7. Current implementation note
