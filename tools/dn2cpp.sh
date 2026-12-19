@@ -11,6 +11,9 @@ test -f "$stage/Managed/Player.exe"
 if [[ -e "$dest" ]];then echo "Choose a fresh output directory" >&2;exit 1;fi
 mkdir -p "$dest"
 args=("$stage/Managed/Player.exe" -o "$dest" --auto-ref --no-ildiet --no-root-all --float-semantics mono)
+if [[ -f "$stage/aot-preserve.txt" ]]; then
+    args+=(--preserve-list "$stage/aot-preserve.txt")
+fi
 for asm in "$stage"/Managed/*.dll;do
     [[ -f $asm ]] || continue
     case "$(basename "$asm")" in netstandard.dll|mscorlib.dll|System*.dll) continue;; esac

@@ -16,5 +16,9 @@ if [[ -n ${PC_DATA:-} ]]; then
     bash "$here/dn2cpp-www-reference.sh" "$PC_DATA/Managed/UnityEngine.UnityWebRequestModule.dll" \
         "$scratch/Managed/UnityEngine.UnityWebRequestModule.dll"
 fi
+mcs -r:"$CECIL" -out:"$scratch/AotPreserve.exe" "$here/AotPreserve.cs"
+MONO_PATH="$(dirname "$CECIL"):${MONO_PATH:-}" mono "$scratch/AotPreserve.exe" \
+    "$scratch/Managed/Assembly-CSharp.dll" "$scratch/aot-preserve.txt"
 mkdir -- "$dest"
+mv -- "$scratch/aot-preserve.txt" "$dest/"
 mv -- "$scratch/Managed" "$dest/"

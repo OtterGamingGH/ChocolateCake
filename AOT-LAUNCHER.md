@@ -71,3 +71,19 @@ An opt-in launch-picture compiler and persistent cache is available to either
 runtime. Use `-DCC_OPEN_LAUNCH_INPUTS=/path/to/open-inputs` for the AOT CMake
 build. See [shader fixture scope and preparation](tests/open_launch_shader/README.md).
 The real game still needs its separate fixed-function shader compiler.
+
+## First full Linux AOT run
+
+The complete native ELF linked without Mono and booted the real game title.
+It loaded the original scene and menu prefabs, connected the local
+single-player plugin, and passed the audio settings trace (master, music and
+effects moved to 90%). In a same-data comparison with the Mono build, five
+captures matched exactly and each of the other eight differed by one 8-bit
+channel step at most.
+
+The Classic probe reached name entry, country selection, and the original
+in-game HUD, then stopped at campaign start. Reflection could not invoke
+eight country setters, and the XML serializer could not find the event
+constructor. The AOT staging tool now emits a narrow preserve list for those
+setters and the event schema. That list measured 51,951 accepted bodies with
+zero compiler gaps; it still needs a fresh game link and gameplay retest.

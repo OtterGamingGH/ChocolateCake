@@ -44,7 +44,7 @@ libs=("${objects[@]}" "${desktop_libs[@]}")
 link_libs=$(printf '%q ' "${libs[@]}")
 cmake -S "$dn2cpp/runtime" -B "$out/build" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE="-O0 -g0 -DNDEBUG" \
-    -DDN2CPP_APP_DIR="$out/emitted" -DDN2CPP_APP_NAME=player-aot \
+    -DDN2CPP_APP_DIR="$out/emitted" -DDN2CPP_APP_NAME=player-aot -DDN2CPP_STRIP=OFF \
     -DDN2CPP_APP_LINK_FLAGS="-Wl,--wrap=_Z22dn2cpp_pinvoke_resolvePKcS0_S0_ii" \
     -DDN2CPP_APP_LINK_LIBS="$link_libs" -DDN2CPP_GC_BACKEND=upstream \
     -DDN2CPP_USE_CURL=OFF -DDN2CPP_USE_HIGHWAY=OFF \
