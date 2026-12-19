@@ -1,8 +1,8 @@
 # Primary AOT launcher (experimental)
 
-The AOT route is the primary development target. The last verified game
-package still uses Mono. Building or linking the experimental target does
-not certify gameplay or change the old package.
+AOT is the primary development target. The current native build reaches the
+real title on Vita3K and starts a Classic campaign in a private replay build.
+Keep the previous Mono VPK for rollback; physical Vita is still unverified.
 
 Start with the exact pins and compiler patches in [DN2CPP.md](DN2CPP.md).
 Point `PC_DATA` at the matching local installation's `PlagueIncEvolved_Data`
@@ -69,16 +69,35 @@ ChocolateCake-specific internal call names in the measured emitted player
 have host registrations; Unity/CoreLib runtime behavior and original menu
 callbacks still need actual boot and gameplay tests.
 
-The full ARM startup-test VPK uses the original `CHOC00001` launcher ID, so
+The standard ARM AOT test VPK uses the original `CHOC00001` launcher ID, so
 installing it replaces that bubble. The AOT executable uses a separate
 `ux0:data/ChocolateCake/AOT` save/settings directory while using the original
-matched `ux0:data/Evolved` assets. Vita3K verified the matched data. With an
-authorized independently installed runtime compiler and the scoped Unix
-mount-path fix, the native AOT package reached the actual game title and
-loaded its original NGUI prefab. The module remains separate and is not
-part of the source or package. A separate native fixture passed file/errno,
-known-answer digest, and system RNG-call checks. Vita3K campaign play and
-physical Vita remain unverified.
+matched `ux0:data/Evolved` assets. The standard VPK has ordinary controls
+and no replay code. It passed a stock Vita3K title boot and external data
+validation with a separately installed compiler module. The compiler stays
+out of the package. A separately built input replay reached Classic's original
+country selection, loaded the in-game NGUI HUD, and started Bacteria in
+Algeria. The emulator capture showed the map; the test does not establish
+later gameplay, save/reload on Vita, or physical Vita compatibility.
+
+### Startup measurement
+
+In stock Vita3K with its OpenGL software-rendered test setup and matching
+game data, one cold run per build measured:
+
+| Build | Runtime boot to title | Runtime game scene setup |
+| --- | ---: | ---: |
+| Older Mono 01.25 | 101.0 s | 58.6 s |
+| Standard AOT 01.25 | 8.1 s | 0.86 s |
+
+Scene setup is the interval from managed startup of `level0.bin` to the
+log marker for 16,535 loaded scene objects and confirmed original controller.
+Title captures at 960×544 matched exactly for 522,232 of 522,240 pixels;
+the other eight changed by at most one 8-bit channel value. This compares
+two complete builds, not a controlled single-variable test of the runtime.
+The separate Classic replay still showed stalls up to 22.4 s, so startup
+improvement does not imply an in-game frame-rate improvement. No hardware
+performance number is available.
 
 An opt-in launch-picture compiler and persistent cache is available to either
 runtime. Use `-DCC_OPEN_LAUNCH_INPUTS=/path/to/open-inputs` for the AOT CMake
