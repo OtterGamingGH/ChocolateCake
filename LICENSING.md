@@ -16,10 +16,10 @@ This fork preserves the upstream licensing position. No root-level license has b
 | --- | --- | --- |
 | `hybrid/LICENSE` | MIT License; copyright notice identifies xob0t, 2026. | The adjacent `hybrid/THIRD_PARTY_NOTICES` describes this as Radical's own code. Do not extend it to unrelated project directories. |
 | `hybrid/THIRD_PARTY_NOTICES` | Lists third-party libraries and their terms, including stb (MIT or public domain at licensee's choice), LZ4 (BSD 2-Clause), bcdec (MIT or Unlicense at licensee's choice), xxHash (BSD 2-Clause) and Wuffs (Apache 2.0). | Retain the complete notice and the corresponding upstream license conditions for each component actually used or distributed. |
-| `vita/certifi-LICENSE` | License notice for the bundled Certifi CA bundle. | Applies to that bundled component, not the project as a whole. |
-| `vita/dn2cpp-PAL-LICENSE` | License notice for the bundled dn2cpp PAL component. | Applies to that component, not the project as a whole. |
-| `vita/mbedtls-LICENSE` | License notice for the bundled Mbed TLS component. | Applies to that component, not the project as a whole. |
-| `vita/zstd-LICENSE` | License notice for the bundled Zstandard component. | Applies to that component, not the project as a whole. |
+| `vita/certifi-LICENSE` | Mozilla Public License 2.0 notice for the modified Mozilla CA certificate bundle. | Applies to that certificate bundle, not the project as a whole. |
+| `vita/dn2cpp-PAL-LICENSE` | MIT License; copyright notice identifies Takuma Komatsu, 2026. | Applies to that PAL component, not the project as a whole. |
+| `vita/mbedtls-LICENSE` | Mbed TLS dual license: Apache-2.0 OR GPL-2.0-or-later. | Applies to Mbed TLS files covered by that notice; preserve the full text. |
+| `vita/zstd-LICENSE` | BSD-style license with the three-clause non-endorsement condition (BSD 3-Clause). | Applies to Zstandard files covered by that notice, not the project as a whole. |
 
 This table is an inventory of visible notice files, not a complete software bill of materials or a legal compatibility review. Before distributing a binary, verify which components are actually included in that build and include every notice required by their licenses.
 
