@@ -21,6 +21,7 @@ Keep staged game files, saves, and build outputs outside the source tree.
 - [Optimization guides v2 (ZIP)](ChocolateCake_Individual_Guides_v2.zip)
 - [Open shader compiler and Vita3K translation fixture](tests/shader_portability/README.md)
 - [dn2cpp readiness check](DN2CPP.md)
+- [Primary experimental AOT launcher](AOT-LAUNCHER.md)
 - [Historical implementation notes](REFERENCE-01.24.md)
 - [Physical Vita test checklist](HARDWARE.md)
 

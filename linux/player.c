@@ -4,9 +4,12 @@
 #include "audio.h"
 #include <SDL2/SDL.h>
 #include <GL/gl.h>
+#include "vm.h"
+#ifndef CC_AOT
 #include <mono/jit/jit.h>
 #include <mono/metadata/assembly.h>
 #include <mono/metadata/mono-config.h>
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -272,6 +275,10 @@ int main(int argc,char **argv){
     movie_check=intro_check;
     play_movie=intro_check || (!probe && (argc<=4 || strcmp(argv[4],"--skip-intro")));
     if(!cc_world_load(CC_MEDIA "/world.gz"))return 3;
+#ifdef CC_AOT
+    int rc=cc_vm_execute(CC_CONTENT,CC_FRONTEND "/ngui.bin",EVOLVED_DATA);
+    cc_audio_stop();
+#else
     mono_set_dirs(argv[1],argv[2]);mono_config_parse(NULL);
     MonoDomain *domain=mono_jit_init_version("ChocolateCake","v4.0.30319");
     if(!domain)return 4;
@@ -280,6 +287,7 @@ int main(int argc,char **argv){
     char *args[]={argv[3],CC_CONTENT,CC_FRONTEND "/ngui.bin",EVOLVED_DATA};
     int rc=mono_jit_exec(domain,app,4,args);
     cc_audio_stop();mono_jit_cleanup(domain);
+#endif
     if(pad)SDL_GameControllerClose(pad);
     SDL_GL_DeleteContext(ctx);SDL_DestroyWindow(window);SDL_Quit();
     if(probe){

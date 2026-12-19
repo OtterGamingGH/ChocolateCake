@@ -10,10 +10,13 @@ extern void cc_original_title(void);
 #include "audio.h"
 #include "../plugin/symbols.h"
 extern int vita_native_register_library(const char*,const CakeSymbol*);
+#include "vm.h"
+#ifndef CC_AOT
 #include <mono/jit/jit.h>
 #include <mono/metadata/assembly.h>
 #include <mono/metadata/mono-config.h>
 #include <mono/utils/mono-logger.h>
+#endif
 #include "name_input.h"
 #include <psp2/apputil.h>
 #include <psp2/common_dialog.h>
@@ -28,10 +31,20 @@ extern int vita_native_register_library(const char*,const CakeSymbol*);
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef CC_AOT
+// The AOT GC has a separate memblock arena. Leave it physical RAM.
+unsigned int _newlib_heap_size_user=64*1024*1024;
+#else
 unsigned int _newlib_heap_size_user=160*1024*1024;
+#endif
+#ifndef CC_AOT
 extern void vita_native_install(void), vita_exec_shutdown(void);
 extern void mono_set_assemblies_path_direct(char **paths);
 extern void mono_threads_set_default_stacksize(unsigned int bytes);
+#else
+#include <psp2/kernel/threadmgr.h>
+void *__stack_base__;
+#endif
 
 static int front_ready,front_down,front_x,front_y,tapped;
 static SceTouchPanelInfo front_panel;
@@ -161,12 +174,27 @@ int main(void){
     cc_prepare_programs();
     log_line("begin trophies");cc_trophies_start();log_line("ready trophies");
 
+#ifdef CC_AOT
+    log_line("Starting Radical input and the experimental AOT player");
+#else
     log_line("Starting Radical input and ChocolateCake Mono");
+#endif
     front_ready=sceTouchGetPanelInfo(SCE_TOUCH_PORT_FRONT,&front_panel)>=0 &&
         front_panel.maxAaX>front_panel.minAaX && front_panel.maxAaY>front_panel.minAaY &&
         sceTouchSetSamplingState(SCE_TOUCH_PORT_FRONT,SCE_TOUCH_SAMPLING_STATE_START)>=0;
     log_line(cc_world_load(CC_MEDIA "/world.gz")?"Loaded original world mesh.":"World mesh unavailable. Using country outlines.");
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
+#ifdef CC_AOT
+    SceKernelThreadInfo thread={0};
+    thread.size=sizeof(thread);
+    if(sceKernelGetThreadInfo(sceKernelGetThreadId(),&thread)<0 || !thread.stack){
+        cc_status("AOT stack boundary unavailable");
+        return 1;
+    }
+    __stack_base__=(char *)thread.stack+thread.stackSize;
+    memory_sample("before-aot");
+    int result=cc_vm_execute(CC_CONTENT,CC_FRONTEND "/ngui.bin",EVOLVED_DATA);
+#else
     log_line("begin native-runtime");vita_native_install();log_line("ready native-runtime");
     if(!vita_native_register_library("PlagueExternal",cc_plague_exports)){cc_status("Plugin registration failed");return 1;}
     setenv("MONO_DEBUG","explicit-null-checks",1);
@@ -189,11 +217,14 @@ int main(void){
             result=mono_jit_exec(domain,app,4,argv);
         }else cc_status("Failed to load managed player");
     }else cc_status("Mono initialization failed");
+#endif
     tracef("player exit result=%d frames=%d",result,cc_frame);
     if(result!=0) for(int i=0;i<300;i++)sceDisplayWaitVblankStart();
     cc_trophies_stop();
     cc_audio_stop();
+#ifndef CC_AOT
     vita_exec_shutdown();
+#endif
     log_line("shutdown complete");if(log_fd>=0)sceIoClose(log_fd);
     sceKernelExitProcess(result);
     return result;

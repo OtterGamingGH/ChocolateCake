@@ -1,6 +1,29 @@
 #!/bin/bash
 set -eu
 root=$(cd "$(dirname "$0")" && pwd)
+# AOT is primary when installed; never silently retry a failed AOT session
+# with Mono. The explicit switch is also inherited by regression subprobes.
+if [[ ${1:-} == --mono ]]; then export CC_BACKEND=mono; shift; fi
+if [[ ${1:-} == --aot ]]; then export CC_BACKEND=aot; shift; fi
+aot_player=${CC_AOT_PLAYER:-"$root/player-aot"}
+backend=${CC_BACKEND:-}
+if [[ -z $backend ]]; then
+    if [[ -x $aot_player ]]; then backend=aot; else backend=mono; fi
+fi
+case "$backend" in
+    aot) player=$(realpath -m "$aot_player"); profile=chocolatecake-evolved-aot ;;
+    mono) player="$root/player"; profile=chocolatecake-evolved ;;
+    *) echo "Choose CC_BACKEND=aot or CC_BACKEND=mono" >&2; exit 2 ;;
+esac
+export CC_BACKEND="$backend"
+if [[ ! -x $player ]]; then
+    echo "$backend launcher not installed. Use --mono for an installed Mono fallback." >&2
+    exit 2
+fi
+if [[ $backend == aot && ! -f "$root/cc_data_list.h" ]]; then
+    echo "The AOT launcher needs the verified external data package." >&2
+    exit 2
+fi
 if [[ -f "$root/cc_data_list.h" && ! -f "$root/Evolved/Content/pack.id" ]]; then
     echo "Extract the matching Vita data ZIP into $root so Evolved is next to run.sh." >&2
     exit 11
@@ -16,7 +39,7 @@ if [[ ${1:-} == --probe-intro || ${1:-} == --probe-skip || ${1:-} == --probe || 
     export SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1
     echo "Probe output in $work"
 else
-    work="${XDG_DATA_HOME:-$HOME/.local/share}/chocolatecake-evolved"
+    work="${XDG_DATA_HOME:-$HOME/.local/share}/$profile"
 fi
 mkdir -p "$work/ux0:data/Evolved"
 # Seed only a new temporary trace profile, never a player's directory.
@@ -41,8 +64,8 @@ if [[ -f "$root/cc_data_list.h" ]]; then
         fi
         ln -sfnT "$root/Evolved/$name" "$dest"
     done
-    exec "$root/player" "$root/lib" "$root/etc" "ux0:data/Evolved/Runtime/Managed/Player.exe" "$@"
+    exec "$player" "$root/lib" "$root/etc" "ux0:data/Evolved/Runtime/Managed/Player.exe" "$@"
 fi
 ln -sfn "$root" "app0:"
 for f in "$root"/data/*; do ln -sfn "$f" "ux0:data/Evolved/${f##*/}"; done
-exec "$root/player" "$root/lib" "$root/etc" "$root/Managed/Player.exe" "$@"
+exec "$player" "$root/lib" "$root/etc" "$root/Managed/Player.exe" "$@"

@@ -46,10 +46,12 @@ static void trace_open(void){
     tracef("boot version=%s content=%s heapMiB=%u",CC_PACK_VERSION,CC_CONTENT,_newlib_heap_size_user>>20);
     memory_sample("boot");
 }
+#ifndef CC_AOT
 static void mono_log(const char *domain,const char *level,const char *msg,mono_bool fatal,void *user){
     (void)user;trace_record(domain,fatal?"FATAL":level,msg);
 }
 static void print_log(const char *s,mono_bool out){trace_record("Mono",out?"stdout":"stderr",s);}
+#endif
 static void frame_sample(void){
     static uint64_t before,start,last_stall;
     static unsigned frames,slow,worst;

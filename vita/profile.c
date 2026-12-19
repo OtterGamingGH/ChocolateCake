@@ -5,7 +5,14 @@
 #include <stdlib.h>
 #include "profile_samples.h"
 #include <string.h>
+#ifdef CC_AOT
+extern int cc_vm_collections(void);
+extern long long cc_vm_heap_size(void);
+#else
 #include <mono/metadata/mono-gc.h>
+#define cc_vm_collections() mono_gc_collection_count(0)
+#define cc_vm_heap_size() ((long long)mono_gc_get_heap_size())
+#endif
 #ifdef __vita__
 #include <vitaGL.h>
 #include <psp2/kernel/processmgr.h>
@@ -57,8 +64,8 @@ void cc_profile_frame(void){
     ram=vglMemFree(VGL_MEM_RAM);vram=vglMemFree(VGL_MEM_VRAM);
 #endif
     static int prior_gc;
-    int gc=mono_gc_collection_count(0);
-    snprintf(line,sizeof(line),"PROFILE frames=%u avg_us=%u worst_us=%llu median_us=%llu p95_us=%llu over_33ms=%u update_us=%u sim_us=%u ngui_us=%u gl_us=%u swap_us=%u draws=%u uploads=%u tex_bytes=%u client_mesh_bytes=%u ngui_vbo_draws=%u ngui_vbo_uploads=%u ngui_client_bytes=%u largest_widget=%u over_8m=%u glyphs=%u gc=%d heap=%lld ram_free=%d cdram_free=%d audio_starves=%u mix_worst_us=%u reader_bytes=%u output_read_bytes=%u",frames,(unsigned)(total/frames),(unsigned long long)window.worst,(unsigned long long)window.median,(unsigned long long)window.p95,window.over_33ms,(unsigned)(phase[0]/frames),(unsigned)(phase[1]/frames),(unsigned)(phase[2]/frames),(unsigned)(phase[3]/frames),(unsigned)(phase[4]/frames),draws,uploads,texture_bytes,vertices,ngui_vbo_draws,ngui_vbo_uploads,ngui_client_bytes,largest,over,glyphs,gc-prior_gc,(long long)mono_gc_get_heap_size(),ram,vram,__atomic_exchange_n(&audio_misses,0,__ATOMIC_RELAXED),__atomic_exchange_n(&audio_worst,0,__ATOMIC_RELAXED),__atomic_exchange_n(&audio_bytes,0,__ATOMIC_RELAXED),__atomic_exchange_n(&output_reads,0,__ATOMIC_RELAXED));
+    int gc=cc_vm_collections();
+    snprintf(line,sizeof(line),"PROFILE frames=%u avg_us=%u worst_us=%llu median_us=%llu p95_us=%llu over_33ms=%u update_us=%u sim_us=%u ngui_us=%u gl_us=%u swap_us=%u draws=%u uploads=%u tex_bytes=%u client_mesh_bytes=%u ngui_vbo_draws=%u ngui_vbo_uploads=%u ngui_client_bytes=%u largest_widget=%u over_8m=%u glyphs=%u gc=%d heap=%lld ram_free=%d cdram_free=%d audio_starves=%u mix_worst_us=%u reader_bytes=%u output_read_bytes=%u",frames,(unsigned)(total/frames),(unsigned long long)window.worst,(unsigned long long)window.median,(unsigned long long)window.p95,window.over_33ms,(unsigned)(phase[0]/frames),(unsigned)(phase[1]/frames),(unsigned)(phase[2]/frames),(unsigned)(phase[3]/frames),(unsigned)(phase[4]/frames),draws,uploads,texture_bytes,vertices,ngui_vbo_draws,ngui_vbo_uploads,ngui_client_bytes,largest,over,glyphs,gc-prior_gc,cc_vm_heap_size(),ram,vram,__atomic_exchange_n(&audio_misses,0,__ATOMIC_RELAXED),__atomic_exchange_n(&audio_worst,0,__ATOMIC_RELAXED),__atomic_exchange_n(&audio_bytes,0,__ATOMIC_RELAXED),__atomic_exchange_n(&output_reads,0,__ATOMIC_RELAXED));
     cc_status(line);prior_gc=gc;memset(phase,0,sizeof(phase));
     frames=draws=uploads=texture_bytes=vertices=largest=over=glyphs=ngui_vbo_draws=ngui_vbo_uploads=ngui_client_bytes=0;total=0;
 }

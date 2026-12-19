@@ -1,0 +1,62 @@
+# Primary AOT launcher (experimental)
+
+The AOT route is the primary development target. The last verified game
+package still uses Mono. Building or linking the experimental target does
+not certify gameplay or change the old package.
+
+Start with the exact pins and compiler patches in [DN2CPP.md](DN2CPP.md).
+Point `PC_DATA` at the matching local installation's `PlagueIncEvolved_Data`
+folder. Keep the Mono stage and generated code outside this checkout:
+
+```sh
+bash tools/stage.sh "$PC_DATA" /path/to/mono-stage
+bash tools/stage-dn2cpp.sh /path/to/mono-stage /path/to/aot-stage
+bash tools/dn2cpp.sh /path/to/aot-stage /path/to/generated emit
+```
+
+## Linux
+
+The experimental executable uses the real SDL/OpenGL player, its external
+data validation, the typed AOT native-call adapters, and the same local
+PlagueExternal export table. The wrapper only intercepts the exact local
+PlagueExternal import, not Steam, system libraries, or search policy.
+
+```sh
+bash linux/build-aot.sh /path/to/mono-stage /path/to/generated \
+  /path/to/radical /path/to/patched-dn2cpp /path/to/aot-build
+```
+
+To test against a separately verified Linux package, use its `run.sh` (from
+this source revision) with valid external data and point it at the built ELF:
+
+```sh
+CC_AOT_PLAYER=/path/to/aot-build/build/player-aot ./run.sh --aot --probe
+```
+
+When a `player-aot` is installed next to `run.sh`, it takes precedence.
+`./run.sh --mono` explicitly selects the prior backend. AOT uses a distinct
+profile directory and never retries a failed run using Mono. Both probes
+use fresh profiles. Native build dependencies are SDL2, libGL, libcurl, zlib,
+CMake, Ninja, GCC and the pinned code/runtime inputs. For nonstandard host
+prefixes, supply `CC_AOT_HOST_CPPFLAGS` and `CC_AOT_HOST_LIBS`.
+
+## Vita
+
+`vita/aot` builds an experimental ELF, not a publishable VPK. It shares the
+original data checks, graphics and native input, while bypassing the **Mono
+runtime only**, not the platform shader prerequisite. Test with VitaSDK and
+the usual build libraries from `vita/build.sh`, in a separate build directory:
+
+```sh
+cmake -S vita/aot -B /path/to/vita-aot-build -G Ninja \
+  -DSTAGE=/path/to/mono-stage -DCAKE_TOOLCHAIN=/path/to/vita-toolchain \
+  -DGENERATED=/path/to/generated -DDN2CPP_ROOT=/path/to/patched-dn2cpp \
+  -DDN2CPP_VITA_CMAKE=/path/to/radical/runtime/dn2cpp/dn2cpp_vita.cmake
+cmake --build /path/to/vita-aot-build --parallel 3
+```
+
+Do not replace a working Vita installation with an untested build. The
+shader module needed by the fixed-function game is still separate. All 26
+ChocolateCake-specific internal call names in the measured emitted player
+have host registrations; Unity/CoreLib runtime behavior and original menu
+callbacks still need actual boot and gameplay tests.

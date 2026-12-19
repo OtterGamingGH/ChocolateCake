@@ -1,7 +1,6 @@
-// One job at a time. Only the main thread touches Mono objects. Neither the
+// One job at a time. Only the main thread touches managed objects. Neither the
 // title screen nor the campaign initialises networking unless a tab requests it.
-#include <mono/metadata/assembly.h>
-#include <mono/jit/jit.h>
+#include "vm.h"
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
@@ -81,16 +80,17 @@ static void *scenario_transfer(void *unused){
     __atomic_store_n(&catalog.done,1,__ATOMIC_RELEASE);
     return NULL;
 }
-static int scenario_begin(MonoString *url){
+static int scenario_begin(CcString *url){
     if(catalog.active || !url)return 0;
-    char *value=mono_string_to_utf8(url);
+    char *value=cc_vm_utf8(url);
+    if(!value)return 0;
     const char *api="https://s.ndemiccreations.com/plague/scenarios";
     const char *cdn="https://plague-scenario-data.b-cdn.net/";
     int zip=!strncmp(value,cdn,strlen(cdn));
     int valid=(zip || !strncmp(value,api,strlen(api))) && strlen(value)<sizeof(catalog.url)
              && !strpbrk(value,"\r\n\\");
     if(valid)strcpy(catalog.url,value);
-    mono_free(value);
+    cc_vm_free(value);
     if(!valid)return 0;
     catalog.limit=zip?8*1024*1024:512*1024;
     catalog.cancel=catalog.done=0;
@@ -104,13 +104,13 @@ static int scenario_begin(MonoString *url){
 int cc_waiting_for_server(void){return catalog.active;}
 #endif
 static void scenario_cancel(void){__atomic_store_n(&catalog.cancel,1,__ATOMIC_RELEASE);}
-static MonoArray *scenario_poll(int *status){
+static CcArray *scenario_poll(int *status){
     if(!catalog.active || !__atomic_load_n(&catalog.done,__ATOMIC_ACQUIRE))return NULL;
     pthread_join(catalog.thread,NULL);
     *status=catalog.status;
     size_t n=*status==200?catalog.size:0;
-    MonoArray *data=mono_array_new(mono_domain_get(),mono_get_byte_class(),n);
-    if(n)memcpy(mono_array_addr_with_size(data,1,0),catalog.data,n);
+    CcArray *data=cc_vm_bytes(n);
+    if(n && data)memcpy(cc_vm_data(data),catalog.data,n);
     free(catalog.data);catalog.data=NULL;catalog.size=catalog.capacity=catalog.active=0;
     return data;
 }

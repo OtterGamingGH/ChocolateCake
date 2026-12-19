@@ -3,13 +3,13 @@
 #include "scenarios.inc"
 #endif
 #include "platform.h"
-#ifndef __vita__
+#include "vm.h"
+#if !defined(__vita__) && !defined(CC_AOT)
 #include "../plugin/register.h"
 #endif
-#include <mono/metadata/object.h>
-#include <mono/metadata/mono-config.h>
 #include "name_input.h"
 #include <stddef.h>
+#include <stdbool.h>
 #include <time.h>
 #ifdef CC_RADICAL
 extern unsigned cc_latch(int,float,unsigned);
@@ -65,49 +65,49 @@ static unsigned key_mask(int key) {
     int index=key>=350 ? key-350 : key-330;
     return (unsigned)index<16 ? 1u<<index : 0;
 }
-static mono_bool key(int code){return !!(cc_buttons & key_mask(code));}
-static mono_bool down(int code){return !!(cc_buttons & ~cc_previous & key_mask(code));}
-static mono_bool up(int code){return !!(cc_previous & ~cc_buttons & key_mask(code));}
-static void status(MonoString *value) {
-    char *s=mono_string_to_utf8(value);
-    cc_status(s);
-    mono_free(s);
+static int key(int code){return !!(cc_buttons & key_mask(code));}
+static int down(int code){return !!(cc_buttons & ~cc_previous & key_mask(code));}
+static int up(int code){return !!(cc_previous & ~cc_buttons & key_mask(code));}
+static void status(CcString *value) {
+    char *s=cc_vm_utf8(value);
+    if(s)cc_status(s);
+    cc_vm_free(s);
 }
 extern void cc_map(const unsigned char *,int,int,int);
-static void map(MonoArray *ids,int x,int y,int selected){
+static void map(CcArray *ids,int x,int y,int selected){
     if(!ids)cc_map(NULL,x,y,selected);
-    else if(mono_array_length(ids)==920u*365u)cc_map(mono_array_addr(ids,unsigned char,0),x,y,selected);
+    else if(cc_vm_length(ids)==920u*365u)cc_map(cc_vm_items(ids,unsigned char),x,y,selected);
 }
-static void campaign(MonoArray *ids,MonoArray *colors,MonoArray *markers,int count,int x,int y,int selected){
+static void campaign(CcArray *ids,CcArray *colors,CcArray *markers,int count,int x,int y,int selected){
     if(!ids){cc_campaign(NULL,NULL,NULL,0,0,0,0);return;}
-    if(!colors || !markers || mono_array_length(ids)!=920u*365u ||
-       mono_array_length(colors)!=256 || count<0 || count>256 ||
-       mono_array_length(markers)<(unsigned)count*3)return;
-    cc_campaign(mono_array_addr(ids,unsigned char,0),(const uint32_t*)mono_array_addr(colors,uint32_t,0),
-                (const int16_t*)mono_array_addr(markers,int16_t,0),count,x,y,selected);
+    if(!colors || !markers || cc_vm_length(ids)!=920u*365u ||
+       cc_vm_length(colors)!=256 || count<0 || count>256 ||
+       cc_vm_length(markers)<(unsigned)count*3)return;
+    cc_campaign(cc_vm_items(ids,unsigned char),(const uint32_t*)cc_vm_items(colors,uint32_t),
+                (const int16_t*)cc_vm_items(markers,int16_t),count,x,y,selected);
 }
 
-static void ngui(int id,int revision,MonoArray *pixels,int w,int h,MonoArray *xyuv,MonoArray *tint,int count){
+static void ngui(int id,int revision,CcArray *pixels,int w,int h,CcArray *xyuv,CcArray *tint,int count){
     if(!pixels || !xyuv || !tint || w<1 || h<1 || w>4096 || h>4096 ||
        count<4 || count>32768 || count%4!=0)return;
     const unsigned components=(unsigned)count*4;
-    if(mono_array_length(pixels)!=(unsigned)w*h*4 ||
-       mono_array_length(xyuv)<components || mono_array_length(tint)<components)return;
+    if(cc_vm_length(pixels)!=(unsigned)w*h*4 ||
+       cc_vm_length(xyuv)<components || cc_vm_length(tint)<components)return;
 #if defined(__vita__) || defined(CC_GL_HOST)
     extern void cc_choose_texture(int,int);
     cc_choose_texture(id,revision);
 #endif
-    cc_ngui(mono_array_addr(pixels,unsigned char,0),w,h,
-            (const float *)mono_array_addr(xyuv,float,0),
-            mono_array_addr(tint,unsigned char,0),count);
+    cc_ngui(cc_vm_items(pixels,unsigned char),w,h,
+            (const float *)cc_vm_items(xyuv,float),
+            cc_vm_items(tint,unsigned char),count);
 }
 
-static mono_bool glyph(MonoArray *font,int size,int code,MonoArray *info,MonoArray *bitmap){
-    if(!font || !info || !bitmap || mono_array_length(font)>1024*1024 ||
-       mono_array_length(info)<6 || mono_array_length(bitmap)!=96*96)return 0;
+static int glyph(CcArray *font,int size,int code,CcArray *info,CcArray *bitmap){
+    if(!font || !info || !bitmap || cc_vm_length(font)>1024*1024 ||
+       cc_vm_length(info)<6 || cc_vm_length(bitmap)!=96*96)return 0;
     cc_profile_glyph();
-    return cc_glyph(mono_array_addr(font,unsigned char,0),mono_array_length(font),size,code,
-                    (int *)mono_array_addr(info,int,0),mono_array_addr(bitmap,unsigned char,0),96*96);
+    return cc_glyph(cc_vm_items(font,unsigned char),cc_vm_length(font),size,code,
+                    (int *)cc_vm_items(info,int),cc_vm_items(bitmap,unsigned char),96*96);
 }
 
 // The two ModelUtils random callbacks use these three Unity internal calls.
@@ -148,9 +148,9 @@ extern int cc_touch(int*,int*);
 static int cc_touch(int *x,int *y){*x=*y=0;return 0;}
 #endif
 #if defined(__vita__) || defined(CC_GL_HOST)
-extern void cc_camera(float,float,float,mono_bool,float,float,float);
+extern void cc_camera(float,float,float,int,float,float,float);
 #else
-static void cc_camera(float z,float x,float y,mono_bool c,float a,float b,float length){}
+static void cc_camera(float z,float x,float y,int c,float a,float b,float length){}
 #endif
 #if defined(__vita__) || defined(CC_DESKTOP)
 extern float cc_pinch(void);
@@ -182,74 +182,107 @@ static int cached_ui(int op){
     return 0;
 #endif
 }
+#ifdef CC_AOT
+static bool aot_glyph(CcArray *font,int size,int code,CcArray *info,CcArray *bitmap){
+    return glyph(font,size,code,info,bitmap)!=0;
+}
+static void aot_camera(float zoom,float x,float y,bool clouds,float a,float b,float period){
+    cc_camera(zoom,x,y,clouds,a,b,period);
+}
+#ifdef CC_RADICAL
+static bool aot_key(int code){return cc_key(code)!=0;}
+static bool aot_down(int code){return cc_down(code)!=0;}
+static bool aot_up(int code){return cc_up(code)!=0;}
+static bool aot_any(void){return cc_any()!=0;}
+static bool aot_any_down(void){return cc_any_down()!=0;}
+#endif
+#endif
 void cc_register(void) {
-    mono_add_internal_call("ChocolateCake.Trophies::QueueNative",cc_trophy_enqueue);
+    cc_vm_register("ChocolateCake.Trophies::QueueNative",cc_trophy_enqueue);
 #if defined(__vita__) || defined(CC_DESKTOP)
     extern void cc_overview(int,int);
-    mono_add_internal_call("ChocolateCake.Platform::Overview",cc_overview);
-    mono_add_internal_call("ChocolateCake.Platform::BeginName",cc_begin_name);
-    mono_add_internal_call("ChocolateCake.Platform::ReadName",cc_read_name);
+    cc_vm_register("ChocolateCake.Platform::Overview",cc_overview);
+    cc_vm_register("ChocolateCake.Platform::BeginName",cc_begin_name);
+    cc_vm_register("ChocolateCake.Platform::ReadName",cc_read_name);
 #endif
-    mono_add_internal_call("ChocolateCake.Platform::Score",cc_audio_game);
-    mono_add_internal_call("ChocolateCake.Platform::Preview",cc_preview);
-    mono_add_internal_call("ChocolateCake.Platform::Volume",cc_volume);
-    mono_add_internal_call("ChocolateCake.Platform::Camera",cc_camera);
-    mono_add_internal_call("ChocolateCake.Platform::Pinch",cc_pinch);
-    mono_add_internal_call("ChocolateCake.Platform::Touch",cc_touch);
-#ifdef CC_PROFILE
-    mono_add_internal_call("ChocolateCake.Platform::Phase",cc_phase);
+    cc_vm_register("ChocolateCake.Platform::Score",cc_audio_game);
+    cc_vm_register("ChocolateCake.Platform::Preview",cc_preview);
+    cc_vm_register("ChocolateCake.Platform::Volume",cc_volume);
+#ifdef CC_AOT
+    cc_vm_register("ChocolateCake.Platform::Camera",aot_camera);
 #else
-    mono_add_internal_call("ChocolateCake.Platform::Phase",cc_no_phase);
+    cc_vm_register("ChocolateCake.Platform::Camera",cc_camera);
 #endif
-    mono_add_internal_call("ChocolateCake.Platform::OriginalTitle",cc_original_title);
-    mono_add_internal_call("ChocolateCake.Platform::PlaySound",cc_audio_play);
+    cc_vm_register("ChocolateCake.Platform::Pinch",cc_pinch);
+    cc_vm_register("ChocolateCake.Platform::Touch",cc_touch);
+#ifdef CC_PROFILE
+    cc_vm_register("ChocolateCake.Platform::Phase",cc_phase);
+#else
+    cc_vm_register("ChocolateCake.Platform::Phase",cc_no_phase);
+#endif
+    cc_vm_register("ChocolateCake.Platform::OriginalTitle",cc_original_title);
+    cc_vm_register("ChocolateCake.Platform::PlaySound",cc_audio_play);
     rng=(uint32_t)time(NULL)|1;
-    mono_add_internal_call("UnityEngine.Random::get_seed",random_seed);
-    mono_add_internal_call("UnityEngine.Random::set_seed",set_random_seed);
-    mono_add_internal_call("UnityEngine.Random::Range(single,single)",random_float);
-    mono_add_internal_call("UnityEngine.Random::get_value",random_value);
-    mono_add_internal_call("UnityEngine.Random::RandomRangeInt",random_range);
-#ifndef __vita__
+    cc_vm_register("UnityEngine.Random::get_seed",random_seed);
+    cc_vm_register("UnityEngine.Random::set_seed",set_random_seed);
+#ifdef CC_AOT
+    cc_vm_register("UnityEngine.Random::Range(System.Single,System.Single)",random_float);
+#else
+    cc_vm_register("UnityEngine.Random::Range(single,single)",random_float);
+#endif
+    cc_vm_register("UnityEngine.Random::get_value",random_value);
+    cc_vm_register("UnityEngine.Random::RandomRangeInt",random_range);
+#if !defined(__vita__) && !defined(CC_AOT)
     mono_dl_fallback_register(plague_load,plague_symbol,plague_close,NULL);
 #endif
     extern void cc_menu(int,int);
-    mono_add_internal_call("ChocolateCake.Platform::Menu",cc_menu);
-    mono_add_internal_call("ChocolateCake.Platform::UiLayer",cached_ui);
-    mono_add_internal_call("ChocolateCake.Platform::DrawNgui",ngui);
-    mono_add_internal_call("ChocolateCake.Platform::RasterGlyph",glyph);
-#if defined(__vita__) || defined(CC_DESKTOP)
-    mono_add_internal_call("ChocolateCake.Platform::WebBegin",scenario_begin);
-    mono_add_internal_call("ChocolateCake.Platform::WebPoll",scenario_poll);
-    mono_add_internal_call("ChocolateCake.Platform::WebCancel",scenario_cancel);
-#endif
-    mono_add_internal_call("ChocolateCake.Platform::PlayIntro",cc_play_intro);
-    mono_add_internal_call("ChocolateCake.Platform::PresentNgui",cc_present_ngui);
-    mono_add_internal_call("ChocolateCake.Platform::DrawMap",map);
-    mono_add_internal_call("ChocolateCake.Platform::CampaignCanvas",campaign);
-    mono_add_internal_call("UnityEngine.Object::GetOffsetOfInstanceIDInCPlusPlusObject",id_offset);
-    mono_add_internal_call("UnityEngine.Screen::get_width",width);
-    mono_add_internal_call("UnityEngine.Screen::get_height",height);
-    mono_add_internal_call("UnityEngine.Time::get_frameCount",frames);
-    mono_add_internal_call("UnityEngine.Time::get_time",scaled_time);
-    mono_add_internal_call("UnityEngine.Time::get_timeScale",get_scale);
-    mono_add_internal_call("UnityEngine.Time::set_timeScale",set_scale);
-    mono_add_internal_call("UnityEngine.Time::get_realtimeSinceStartup",elapsed);
-    mono_add_internal_call("UnityEngine.Time::get_unscaledTime",elapsed);
-    mono_add_internal_call("UnityEngine.Time::get_deltaTime",scaled_delta);
-    mono_add_internal_call("UnityEngine.Time::get_unscaledDeltaTime",delta);
-#ifdef CC_RADICAL
-    mono_add_internal_call("UnityEngine.Input::GetKeyInt",cc_key);
-    mono_add_internal_call("UnityEngine.Input::GetKeyDownInt",cc_down);
-    mono_add_internal_call("UnityEngine.Input::GetKeyUpInt",cc_up);
-    mono_add_internal_call("UnityEngine.Input::get_anyKey",cc_any);
-    mono_add_internal_call("UnityEngine.Input::get_anyKeyDown",cc_any_down);
+    cc_vm_register("ChocolateCake.Platform::Menu",cc_menu);
+    cc_vm_register("ChocolateCake.Platform::UiLayer",cached_ui);
+    cc_vm_register("ChocolateCake.Platform::DrawNgui",ngui);
+#ifdef CC_AOT
+    cc_vm_register("ChocolateCake.Platform::RasterGlyph",aot_glyph);
 #else
-    mono_add_internal_call("UnityEngine.Input::GetKeyInt",key);
-    mono_add_internal_call("UnityEngine.Input::GetKeyDownInt",down);
-    mono_add_internal_call("UnityEngine.Input::GetKeyUpInt",up);
+    cc_vm_register("ChocolateCake.Platform::RasterGlyph",glyph);
 #endif
-    mono_add_internal_call("ChocolateCake.Platform::Poll",cc_poll);
-    mono_add_internal_call("ChocolateCake.Platform::Buttons",buttons);
-    mono_add_internal_call("ChocolateCake.Platform::Stick",stick);
-    mono_add_internal_call("ChocolateCake.Platform::Status",status);
+#if defined(__vita__) || defined(CC_DESKTOP)
+    cc_vm_register("ChocolateCake.Platform::WebBegin",scenario_begin);
+    cc_vm_register("ChocolateCake.Platform::WebPoll",scenario_poll);
+    cc_vm_register("ChocolateCake.Platform::WebCancel",scenario_cancel);
+#endif
+    cc_vm_register("ChocolateCake.Platform::PlayIntro",cc_play_intro);
+    cc_vm_register("ChocolateCake.Platform::PresentNgui",cc_present_ngui);
+    cc_vm_register("ChocolateCake.Platform::DrawMap",map);
+    cc_vm_register("ChocolateCake.Platform::CampaignCanvas",campaign);
+    cc_vm_register("UnityEngine.Object::GetOffsetOfInstanceIDInCPlusPlusObject",id_offset);
+    cc_vm_register("UnityEngine.Screen::get_width",width);
+    cc_vm_register("UnityEngine.Screen::get_height",height);
+    cc_vm_register("UnityEngine.Time::get_frameCount",frames);
+    cc_vm_register("UnityEngine.Time::get_time",scaled_time);
+    cc_vm_register("UnityEngine.Time::get_timeScale",get_scale);
+    cc_vm_register("UnityEngine.Time::set_timeScale",set_scale);
+    cc_vm_register("UnityEngine.Time::get_realtimeSinceStartup",elapsed);
+    cc_vm_register("UnityEngine.Time::get_unscaledTime",elapsed);
+    cc_vm_register("UnityEngine.Time::get_deltaTime",scaled_delta);
+    cc_vm_register("UnityEngine.Time::get_unscaledDeltaTime",delta);
+#if defined(CC_RADICAL) && defined(CC_AOT)
+    cc_vm_register("UnityEngine.Input::GetKeyInt",aot_key);
+    cc_vm_register("UnityEngine.Input::GetKeyDownInt",aot_down);
+    cc_vm_register("UnityEngine.Input::GetKeyUpInt",aot_up);
+    cc_vm_register("UnityEngine.Input::get_anyKey",aot_any);
+    cc_vm_register("UnityEngine.Input::get_anyKeyDown",aot_any_down);
+#elif defined(CC_RADICAL)
+    cc_vm_register("UnityEngine.Input::GetKeyInt",cc_key);
+    cc_vm_register("UnityEngine.Input::GetKeyDownInt",cc_down);
+    cc_vm_register("UnityEngine.Input::GetKeyUpInt",cc_up);
+    cc_vm_register("UnityEngine.Input::get_anyKey",cc_any);
+    cc_vm_register("UnityEngine.Input::get_anyKeyDown",cc_any_down);
+#else
+    cc_vm_register("UnityEngine.Input::GetKeyInt",key);
+    cc_vm_register("UnityEngine.Input::GetKeyDownInt",down);
+    cc_vm_register("UnityEngine.Input::GetKeyUpInt",up);
+#endif
+    cc_vm_register("ChocolateCake.Platform::Poll",cc_poll);
+    cc_vm_register("ChocolateCake.Platform::Buttons",buttons);
+    cc_vm_register("ChocolateCake.Platform::Stick",stick);
+    cc_vm_register("ChocolateCake.Platform::Status",status);
 }
