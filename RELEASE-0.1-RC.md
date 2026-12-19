@@ -1,0 +1,87 @@
+# ChocolateCake 0.1 RC1
+
+RC1 is the existing **Menu Hotspots** AOT candidate, not a new binary or a
+stable public release. The 01.25 application metadata and data format do
+not change during this RC. The source pin is
+[`1bf86e5`](https://github.com/OtterGamingGH/ChocolateCake/commit/1bf86e5cbe8f7078efa0f9143b1a217a3a03429d).
+Keep this baseline immutable so later candidates can be compared on the
+same device and save. Use the user's privately supplied VPK/data or
+build and patch against a matching local game installation. No
+proprietary game payloads or compiler modules are published here.
+
+| Input | Exact identity |
+| --- | --- |
+| Menu Hotspots VPK | SHA-256 `fe4fb6d022b62ca7aea25c56095105064ce3b7c7ab3d3f4d2845792ae38ddbdd` |
+| Matching CakePatch data ZIP | SHA-256 `94cf9f3742e93ec11f518fb839420189f6a350d0ec05562cc032d4faed629189` |
+| Installed data pack | `01.25 9377249906b41c065e24933f33cba36816c9c37f1f45701151bf807709a405b5` |
+
+### Verified on the pinned candidate
+
+- All 127 paired payload hashes and the VPK/archive identity checks pass.
+  The package has normal controls with no replay, profiler, or bundled
+  shader module. The usual separately installed shader prerequisite is
+  unchanged.
+- Stock Vita3K normal launch reached the original title. Separate replay
+  fixtures with the same rendering code matched full Title, Single
+  Player, Classic and Cure picker captures against their controls.
+  Classic and Cure picker loads went from 13 to 2 on the alternating
+  routes. Cure had the same recoverable emulator notices before and
+  after. These are not physical-device results.
+- Linux AOT matched 190 + 168 visible menu captures across the two
+  changes. An unavailable original background still used the correct
+  fallback. After warming two picker assets in the same process, the
+  Classic route saved and reopened day 4; the checked Save-pane pixels
+  matched the background-only control.
+
+### Gates before calling it stable
+
+1. **Physical Vita single-player progression.** Cold boot, watch the
+   intro and listen to game/music audio, start Classic, collect the first
+   infection bubble, evolve a symptom, save/quit and reload the same
+   day. Repeat the save check after cycling picker choices, then check
+   the saved game after a fresh game launch. Verify both Save panes, no
+   input lockup, audio crackling, or failed progression. Follow with
+   Cure and representative official/special scenarios once Classic clears.
+2. **Physical Vita active-menu performance.** On the same device, pack,
+   clock settings and starting state, compare warmed Graphics → Clouds,
+   actual Classic picker focus changes, and Guide or Official Scenarios.
+   Record cold entry separately and compare real UI changes, not idle
+   or clamped input. Aim for 30 app presents/s and p95 inter-present
+   time at or below 33.3 ms on continuously changing routes. Do not
+   derive an FPS claim from upload totals, an input-poll counter, or
+   Vita3K. When the game intentionally does not redraw, low present
+   counts are expected.
+3. **Repeat fidelity and compatibility.** Compare against original PC
+   screens where available; port-to-port pixel matches only establish
+   that the optimization did not introduce a change. Verify normal
+   controller and touch paths, Save/Load, asset budget and audio across
+   long sessions. Keep rollback files and existing saves intact.
+
+Outbreak and playable custom scenarios/downloads are separate
+single-player feasibility items. Scenario Creator, co-op and multiplayer
+are out. The [v2 matrix](V2-GUIDE-STATUS.md) remains the engineering
+ledger rather than a blanket RC completion claim.
+
+### First RC tooling improvement
+
+Profiling builds now count completed application swap calls separately
+from input polls. `window_us`, `present_count`, `present_samples`,
+`present_dropped` and `present_p95_us` are written beside the existing
+60-poll stats. This is application cadence, not display scanout or a
+count of unique pixel states. If present interval samples overflow the
+bounded window, the report omits that window's present p95. Exclude
+mixed scenes and windows crossing a loading/idle transition from active
+menu comparisons. Boot timing still uses the title-ready marker.
+
+Build diagnostics as described in [AOT-LAUNCHER.md](AOT-LAUNCHER.md).
+Profiling is not enabled in the pinned RC1 VPK. Compare logs with
+`tools/cakeprof.py`; older logs are accepted but have no swap cadence
+metrics. Advance the next candidate only after measuring the same route
+and keeping the corresponding checked pixels and saves consistent.
+
+The instrumented Linux AOT check separated idle Settings (0 swaps in
+each complete 60-poll window) from real volume changes (30 swaps in
+each complete 60-poll window in the alternating input replay). Both
+native Vita profiler/graphics objects cross-compiled. This verifies
+counter semantics and target compilation, not a physical performance
+measurement or a replacement for the pinned RC1 executable.

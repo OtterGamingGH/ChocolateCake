@@ -17,6 +17,11 @@ int main(void) {
     for(unsigned i=0;i<CC_PROFILE_WINDOW;++i)samples[i]=i%2 ? UINT64_MAX : UINT64_MAX-2;
     s=cc_profile_summarize(samples);
     assert(s.median==UINT64_MAX-1 && s.p95==UINT64_MAX && s.over_33ms==60);
-    puts("PASS: median, nearest-rank p95, 30 Hz budget and overflow-safe median");
+    s=cc_profile_summarize_n(NULL,0);
+    assert(s.median==0 && s.p95==0 && s.worst==0 && !s.over_33ms);
+    uint64_t presents[]={42000,10000,16000};
+    s=cc_profile_summarize_n(presents,3);
+    assert(s.median==16000 && s.p95==42000 && s.worst==42000 && s.over_33ms==1);
+    puts("PASS: poll and variable-length presentation percentiles, 30 Hz budget and overflow-safe median");
     return 0;
 }

@@ -113,9 +113,11 @@ that data and its launcher together. Build AOT with `-DCC_PROFILE=ON` and
 Mono with `CC_PROFILE=1`. Both report `PROFILE` lines
 every 60 frames in `ux0:data/ChocolateCake/runtime.log`. Use the same Vita,
 clock settings, data pack, and actions; separate title/menu from campaign.
-Compare median and p95 frame time (lower is better), stalls over the 33 ms
-budget, NGUI work, draw/texture activity, and audio starvation. Save each
-log before starting the other build. These builds are for measurement only;
+Compare poll latency, completed app swaps and inter-swap cadence separately.
+A poll is not a displayed frame. Use continuous, matched input/render
+routes for swap cadence; idle and mixed-scene windows do not tell you
+the active menu's FPS. Also compare NGUI work, draw/texture activity, and
+audio starvation. Save each log before starting the other build. These builds are for measurement only;
 the option is off by default.
 
 An opt-in launch-picture compiler and persistent cache is available to either

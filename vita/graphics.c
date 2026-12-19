@@ -832,8 +832,10 @@ void cc_swap(void){
 #ifdef __vita__
     extern int cc_dialog_active(void);
     vglSwapBuffers(cc_dialog_active()?GL_TRUE:GL_FALSE);
+    cc_profile_present();
 #elif defined(CC_DESKTOP)
     extern void desktop_swap(void);desktop_swap();
+    cc_profile_present();
 #else
     glFinish();
 #endif

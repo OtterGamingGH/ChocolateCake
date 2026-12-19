@@ -37,6 +37,25 @@ class ReportTest(unittest.TestCase):
                     list(prof.read_windows([text]))
         self.assertEqual(list(prof.read_windows(['Cake frame window frames=60'])), [])
 
+    def test_swap_counts_and_picker_scene(self):
+        time = ' window_us=2000000'
+        active = SAMPLE + time + ' present_count=60 present_samples=59 present_dropped=0 present_p95_us=42000'
+        idle = SAMPLE + time + ' present_count=0 present_samples=0 present_dropped=0 present_p95_us=0'
+        rows = list(prof.read_windows(['Picker Plague 0 Bacteria', active,
+                                      'Picker Plague 1 Virus', 'Picker Plague 0 Bacteria', idle]))
+        self.assertEqual(rows[1]['scene'], 'Picker Plague')
+        joined = [dict(r, run='rc', scene='Picker Plague') for r in rows]
+        row, = prof.summarize(joined)
+        self.assertEqual((row['frames'], row['present_count'], row['mean_app_presents_per_second']), (120, 60, 15))
+        self.assertEqual(row['median_window_present_p95_us'], 42000)
+
+    def test_invalid_swap_counts(self):
+        for v in (' window_us=0',
+                  ' window_us=1 present_count=3 present_samples=0 present_dropped=0 present_p95_us=0',
+                  ' window_us=1 present_count=1 present_samples=0 present_dropped=0 present_p95_us=100'):
+            with self.assertRaises(ValueError):
+                list(prof.read_windows([SAMPLE + v]))
+
     def test_summary_labels_percentiles_correctly(self):
         base = dict(run='before', scene='Screen Map')
         cases = [base|row for row in prof.read_windows([SAMPLE, SAMPLE.replace('p95_us=35000', 'p95_us=41000')])]

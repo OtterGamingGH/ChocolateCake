@@ -54,3 +54,7 @@ Plague Inc: Evolved and its assets belong to their respective rights holders.
 Third-party component notices, including [Radical's license](hybrid/LICENSE),
 remain with the corresponding code. This snapshot does not assign a new
 project-wide license.
+
+## 0.1 release candidate
+
+See [the RC1 baseline and release checks](RELEASE-0.1-RC.md).

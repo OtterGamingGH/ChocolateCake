@@ -6,6 +6,7 @@ uint64_t cc_now(void);
 void cc_phase(int);
 void cc_end_scope(int *);
 void cc_profile_frame(void);
+void cc_profile_present(void);
 void cc_profile_upload(unsigned);
 void cc_profile_vertex_bytes(unsigned);
 void cc_profile_ngui_geometry(unsigned,unsigned);
@@ -22,6 +23,7 @@ void cc_profile_audio(unsigned bytes,unsigned missed,unsigned mix_us);
 #else
 #define CC_SCOPE(p) ((void)0)
 #define cc_profile_frame() ((void)0)
+#define cc_profile_present() ((void)0)
 #define cc_profile_upload(n) ((void)0)
 #define cc_profile_vertex_bytes(n) ((void)0)
 #define cc_profile_ngui_geometry(v,n) ((void)0)
