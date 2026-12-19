@@ -61,3 +61,11 @@ FLAC is therefore the proven **lossless storage** candidate, as used in
 the [off-device wrapper](CAKEARCHIVE.md). None of these results qualify a
 runtime codec switch; that still needs a decoder, RAM/timing, loop/cue
 and listening tests on Vita.
+
+## Gameplay music regression
+
+The packaged Linux AOT player also passed the seven gameplay routes under
+`run.sh --probe-music`: standard, Neurax, Necroa, Simian, Vampire, Xenolith,
+and Cure. Each route opened its own score, saved, and returned to the
+campaign after loading. The player's data check and streaming reader ran;
+this is not a measurement of output quality or underruns on Vita hardware.
