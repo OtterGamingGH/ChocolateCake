@@ -45,7 +45,7 @@ The native logger currently declares only `Info`, `Warn` and `Error`. Its format
 **Priority:** High  
 **Files:** `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `CONVENTIONS.md`, `CURSOR.md`, `GEMINI.md`, `OPENCODE.md`, `QWEN.md`, `.amazonq/rules/evolved.md`, `.clinerules/evolved.md`, `.continue/rules/evolved.md`, `.cursor/rules/evolved.mdc`, `.github/copilot-instructions.md`, `.junie/guidelines.md`, `.kiro/steering/evolved.md`, `.roo/rules/evolved.md`, `.windsurf/rules/evolved.md`
 
-The shared `AGENTS.md` points to `CODE-QUALITY.md`. At the start of the audit, the other instruction files repeated older guidance. In Pass 2, the root-level and tool-specific agent instruction files were updated to point to the shared quality standard. This finding is now **addressed at the documentation level**, pending verification that each tool discovers its file as expected.
+The shared `AGENTS.md` points to `CODE-QUALITY.md`. At the start of the audit, the other instruction files repeated older guidance. In Pass 2, the root-level and tool-specific agent instruction files were updated to point to the shared quality standard. This finding is **addressed at the documentation level**, pending verification that each tool discovers its file as expected.
 
 **Why it matters:** different coding agents may receive inconsistent instructions, causing uneven formatting, comments, tests and hand-offs.
 
@@ -58,7 +58,7 @@ The shared `AGENTS.md` points to `CODE-QUALITY.md`. At the start of the audit, t
 **Priority:** High  
 **Files sampled:** `vita/main.c`, `runtime/Scene.cs`, `runtime/Behaviours.cs`, `runtime/Transforms.cs`, `runtime/Logging.cs`
 
-The sampled files contain compressed declarations and control flow, inconsistent spacing, and long lines. For example, `runtime/Scene.cs` has multiple lines over 120 characters and combines attributes, declarations and method bodies on single lines. `vita/main.c` similarly compresses touch/input and startup logic into dense statements. The tiny `runtime/Logging.cs` bridge has no explanatory comments and compresses its method signature and call.
+The sampled files contain compressed declarations and control flow, inconsistent spacing, and long lines. Representative measurements from the inspected snapshot: `runtime/Scene.cs` has 15 lines over 120 characters; `runtime/ClassicSession.cs` has 42; `player/CampaignView.cs` has 33; `vita/main.c` has 5; `plugin/lift.py` has 6, including one 295-character line. Several C# files combine attributes, declarations and method bodies on single lines. The small `runtime/Logging.cs` bridge has no explanatory comments and compresses its method signature and call. These are readability indicators, not proof of functional defects.
 
 **Why it matters:** code is harder to scan, debug, review and safely modify, particularly for contributors who do not already know the runtime.
 
@@ -144,6 +144,7 @@ The audit is complete only when:
 | --- | --- | --- |
 | 1 | Recursive tree inventory, branch/upstream comparison, README and contributor guidance, representative native/C#/Python/build/logger files | Initial findings AUD-001 through AUD-006 recorded; audit remains in progress. |
 | 2 | Agent instruction files and README navigation | Updated 16 agent instruction entry points to reference the shared quality standard; added this audit report to README navigation. No source code changed. |
+| 3 | Logger API/output, representative C/C++/C#/Python/plugin/build files, test-tree inventory, CI and license inventory | Confirmed the logging contract mismatch, representative readability hotspots, 165 test-directory files, no GitHub Actions workflow and no root license. Agent instruction cleanup is recorded. No compilation or test execution was performed. |
 
 
 ## 7. Current implementation note
