@@ -1,5 +1,5 @@
 # Qwen Code project instructions
 
-Read the [shared project guide](AGENTS.md) before editing. 
+Read [AGENTS.md](AGENTS.md) and [CODE-QUALITY.md](CODE-QUALITY.md) before editing.
 
-Preserve the title ID, saves and external data layout. Trace the supplied game scripts and prefab data before changing menus. Use the packaged Linux tests for iteration and a short Vita3K smoke test. Save a separate verified source checkpoint after every major change. Report hardware checks separately.
+Follow the shared standards for readable formatting, meaningful comments, diagnostics, focused tests and hand-off reports. Preserve compatibility-sensitive IDs, formats, paths and native boundaries unless the change is explicitly scoped and tested.
