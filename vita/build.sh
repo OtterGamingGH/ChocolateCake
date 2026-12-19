@@ -27,20 +27,28 @@ cp "$tc/licenses/Mono-LICENSE" "$stage/licenses/"
 sed -n '/^This software is available under 2 licenses/,/^\*\//p' "$here/vendor/stb_truetype.h" |
     sed '$d' >"$stage/licenses/stb_truetype.txt"
 cp -r "$tc/mono/lib" "$tc/mono/etc" "$stage/"
+open_launch=
+open_launch_lib=()
+if [[ -n ${CC_OPEN_LAUNCH_INPUTS:-} ]]; then
+  open_launch=$(realpath "$CC_OPEN_LAUNCH_INPUTS")
+  if [[ ! -s "$open_launch/libcc-open-vsc.a" || ! -s "$open_launch/open_launch_spv.inc" ||
+        ! -s "$open_launch/LICENSE.open-shacccg" ]]; then
+    echo "Incomplete CC_OPEN_LAUNCH_INPUTS. Run tools/prepare-open-launch.sh first." >&2
+    exit 1
+  fi
+  # Licenses are part of the signed-off package inventory, so stage the
+  # notice before computing the manifest checked by the native launcher.
+  cp "$open_launch/LICENSE.open-shacccg" "$stage/licenses/open-shacccg-LICENSE"
+  open_launch_lib=("$open_launch/libcc-open-vsc.a")
+fi
 python3 "$here/../tools/trophy_pack.py" "$stage"
 version=$(python3 "$here/../tools/vita_package.py" "$stage" "$build")
 flags=(-DCC_PACK_VERSION=\"$version\" -I"$stage/vita-compact" -DCC_RADICAL -DCC_REQUIRE_CAPUNLOCKER="${CC_REQUIRE_CAPUNLOCKER:-1}" -I"$build" -O2 -fno-short-enums -ffunction-sections -fdata-sections -I"$inc" -I"$common" -I"$stage")
 if [[ ${CC_PROFILE:-0} == 1 ]]; then flags+=(-DCC_PROFILE); fi
-open_launch_lib=()
-if [[ -n ${CC_OPEN_LAUNCH_INPUTS:-} ]]; then
-  open_launch=$(realpath "$CC_OPEN_LAUNCH_INPUTS")
-  test -s "$open_launch/libcc-open-vsc.a" && test -s "$open_launch/open_launch_spv.inc" &&
-      test -s "$open_launch/LICENSE.open-shacccg"
+if [[ -n "$open_launch" ]]; then
   flags+=(-DCC_OPEN_LAUNCH_SHADER -I"$open_launch")
   arm-vita-eabi-gcc "${flags[@]}" -c "$here/open_launch_draw.c" -o open_launch_draw.o
   arm-vita-eabi-g++ -std=gnu++17 "${flags[@]}" -c "$here/open_launch_cache.cpp" -o open_launch_cache.o
-  cp "$open_launch/LICENSE.open-shacccg" "$stage/licenses/open-shacccg-LICENSE"
-  open_launch_lib=("$open_launch/libcc-open-vsc.a")
 fi
 for file in "$here/check_data.c" "$here/intro.c" "$here/trophies.c" "$here/profile.c" "$common/debugScreen.c" "$here/main.c" "$here/name_input.c" "$here/frontend.c" "$here/runtime.c" "$here/menu_assets.c" "$here/graphics.c" "$here/audio.c" "$here/font.c"; do
   arm-vita-eabi-gcc "${flags[@]}" -c "$file" -o "$(basename "$file").o"

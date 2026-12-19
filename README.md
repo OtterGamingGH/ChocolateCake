@@ -25,6 +25,7 @@ Keep staged game files, saves, and build outputs outside the source tree.
 - [Offline codec quality audit](CAKECODEC.md)
 - [Lossless off-device transfer archives](CAKEARCHIVE.md)
 - [Launch-picture shader and persistent cache](tests/open_launch_shader/README.md)
+- [Offline game shader translation audit](CAKEDX.md)
 - [Historical implementation notes](REFERENCE-01.24.md)
 - [Physical Vita test checklist](HARDWARE.md)
 
