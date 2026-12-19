@@ -61,3 +61,18 @@ target_link_libraries(cake-aot-vita -Wl,--start-group cake_generated dn2cpp_vita
     SceShaccCg_stub SceGxm_stub SceCommonDialog_stub SceSysmem_stub SceKernelModulemgr_stub
     SceAppUtil_stub SceNpTrophy_stub SceAvPlayer_stub SceAudio_stub ScePgf_stub ScePower_stub
     SceNet_stub SceNetCtl_stub stdc++ m ${RADICAL_DN2CPP_SYSTEM_LIBS} -Wl,--end-group)
+
+# Same opt-in launch-only compiler as the Mono build. It does not replace
+# vitaGL's SDK runtime compiler or change the game prerequisite.
+set(CC_OPEN_LAUNCH_INPUTS "" CACHE PATH "Prepared open launch shader inputs, optional")
+if(CC_OPEN_LAUNCH_INPUTS)
+    foreach(required libcc-open-vsc.a open_launch_spv.inc LICENSE.open-shacccg)
+        if(NOT EXISTS "${CC_OPEN_LAUNCH_INPUTS}/${required}")
+            message(FATAL_ERROR "Missing open launch shader input: ${required}")
+        endif()
+    endforeach()
+    target_sources(cake-aot-vita PRIVATE "${VITA_DIR}/open_launch_draw.c" "${VITA_DIR}/open_launch_cache.cpp")
+    target_include_directories(cake-aot-vita PRIVATE "${CC_OPEN_LAUNCH_INPUTS}")
+    target_compile_definitions(cake-aot-vita PRIVATE CC_OPEN_LAUNCH_SHADER)
+    target_link_libraries(cake-aot-vita "${CC_OPEN_LAUNCH_INPUTS}/libcc-open-vsc.a")
+endif()

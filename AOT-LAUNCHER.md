@@ -55,8 +55,19 @@ cmake -S vita/aot -B /path/to/vita-aot-build -G Ninja \
 cmake --build /path/to/vita-aot-build --parallel 3
 ```
 
+The Linux host smoke ran a synthetic compiled Player through the real SDL
+launcher and passed UTF-8 argument/status and typed drawing-array calls. The
+Vita cross-build compiled the launcher and native bridge objects, and the
+separate Vita3K fixtures verified ABI behavior. Neither substitutes for a
+full-game boot. Classic and Xenolith save/reload still pass in rebuilt Mono.
+
 Do not replace a working Vita installation with an untested build. The
 shader module needed by the fixed-function game is still separate. All 26
 ChocolateCake-specific internal call names in the measured emitted player
 have host registrations; Unity/CoreLib runtime behavior and original menu
 callbacks still need actual boot and gameplay tests.
+
+An opt-in launch-picture compiler and persistent cache is available to either
+runtime. Use `-DCC_OPEN_LAUNCH_INPUTS=/path/to/open-inputs` for the AOT CMake
+build. See [shader fixture scope and preparation](tests/open_launch_shader/README.md).
+The real game still needs its separate fixed-function shader compiler.

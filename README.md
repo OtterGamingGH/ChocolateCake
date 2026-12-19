@@ -22,6 +22,9 @@ Keep staged game files, saves, and build outputs outside the source tree.
 - [Open shader compiler and Vita3K translation fixture](tests/shader_portability/README.md)
 - [dn2cpp readiness check](DN2CPP.md)
 - [Primary experimental AOT launcher](AOT-LAUNCHER.md)
+- [Offline codec quality audit](CAKECODEC.md)
+- [Lossless off-device transfer archives](CAKEARCHIVE.md)
+- [Launch-picture shader and persistent cache](tests/open_launch_shader/README.md)
 - [Historical implementation notes](REFERENCE-01.24.md)
 - [Physical Vita test checklist](HARDWARE.md)
 

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Launch exactly the isolated port-owned picture shader test, not the game.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+emu=$(realpath "${1:?Vita3K Linux AppDir}")
+vpk=$(realpath "${2:?fixture VPK}")
+base=$(realpath -m "${3:?fresh output directory}")
+mkdir "$base"
+export HOME="$base" XDG_DATA_HOME="$base/data" XDG_CONFIG_HOME="$base/config" XDG_CACHE_HOME="$base/cache" XDG_RUNTIME_DIR="$base/runtime"
+root="$XDG_DATA_HOME/Vita3K/Vita3K"
+app="$root/ux0/app/CCOPN0001"
+mkdir -p "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME/Vita3K" "$app" "$root/ux0/user" "$base/stub"
+chmod 700 "$XDG_RUNTIME_DIR"
+ln -s Vita3K/ux0 "$XDG_DATA_HOME/Vita3K/ux0"
+unzip -qo "$vpk" -d "$app"
+printf 'initial-setup: true\nshow-welcome: false\nbackend-renderer: OpenGL\npref-path: "%s"\n' "$root" > "$XDG_CONFIG_HOME/Vita3K/config.yml"
+cc -shared -fPIC -O2 "$here/../headless_devices.c" -Wl,-soname,libudev.so.1 -o "$base/stub/libudev.so.1"
+export QT_QPA_PLATFORM=offscreen SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy SDL_JOYSTICK_DISABLE_UDEV=1 SDL_HIDAPI_UDEV=0
+export LIBGL_DRIVERS_PATH="$emu/lib/dri" EGL_PLATFORM=surfaceless APPDIR="$emu"
+export MESA_GL_VERSION_OVERRIDE=4.6 MESA_GLSL_VERSION_OVERRIDE=460
+invoke(){
+    local label=$1 status=0
+    timeout -k 2 "${SMOKE_SECONDS:-12}" "$emu/lib/ld-linux-x86-64.so.2" --library-path "$base/stub:$emu/lib:$emu/lib/pulseaudio:$emu/lib/libproxy:$emu/lib/mbedtls3" "$emu/shared/bin/Vita3K" --frontend sdl -B OpenGL -r CCOPN0001 > "$base/$label-emulator.log" 2>&1 || status=$?
+    local dir="$root/ux0/data/cc-open-launch-fixture"
+    [[ $status == 0 || $status == 124 ]]
+    cp "$dir/run.log" "$base/$label.log"
+    cat "$base/$label.log"
+    grep -xq "${CC_LAUNCH_TEST_EXPECT:-CC_OPEN_LAUNCH_CACHE_PASS}" "$base/$label.log"
+    grep -Fq 'The app exited with code 0' "$base/$label-emulator.log"
+    if grep -Ei 'Unhandled SIG|Unhandled access' "$base/$label-emulator.log"; then return 1;fi
+}
+invoke cold
+[[ $(grep -c 'compiled and cached' "$base/cold.log") == 2 ]]
+invoke warm
+[[ $(grep -c 'cache hit' "$base/warm.log") == 2 ]]
+cache="$root/ux0/data/cc-open-launch-fixture/cache"
+files=("$cache"/*.gxp)
+[[ ${#files[@]} == 2 ]]
+printf 'deliberately truncated cache entry\n' > "${files[0]}"
+invoke repair
+grep -q 'invalid cache ignored' "$base/repair.log"
+[[ $(grep -c 'compiled and cached' "$base/repair.log") == 1 ]]

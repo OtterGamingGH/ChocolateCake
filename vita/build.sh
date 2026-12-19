@@ -31,6 +31,17 @@ python3 "$here/../tools/trophy_pack.py" "$stage"
 version=$(python3 "$here/../tools/vita_package.py" "$stage" "$build")
 flags=(-DCC_PACK_VERSION=\"$version\" -I"$stage/vita-compact" -DCC_RADICAL -DCC_REQUIRE_CAPUNLOCKER="${CC_REQUIRE_CAPUNLOCKER:-1}" -I"$build" -O2 -fno-short-enums -ffunction-sections -fdata-sections -I"$inc" -I"$common" -I"$stage")
 if [[ ${CC_PROFILE:-0} == 1 ]]; then flags+=(-DCC_PROFILE); fi
+open_launch_lib=()
+if [[ -n ${CC_OPEN_LAUNCH_INPUTS:-} ]]; then
+  open_launch=$(realpath "$CC_OPEN_LAUNCH_INPUTS")
+  test -s "$open_launch/libcc-open-vsc.a" && test -s "$open_launch/open_launch_spv.inc" &&
+      test -s "$open_launch/LICENSE.open-shacccg"
+  flags+=(-DCC_OPEN_LAUNCH_SHADER -I"$open_launch")
+  arm-vita-eabi-gcc "${flags[@]}" -c "$here/open_launch_draw.c" -o open_launch_draw.o
+  arm-vita-eabi-g++ -std=gnu++17 "${flags[@]}" -c "$here/open_launch_cache.cpp" -o open_launch_cache.o
+  cp "$open_launch/LICENSE.open-shacccg" "$stage/licenses/open-shacccg-LICENSE"
+  open_launch_lib=("$open_launch/libcc-open-vsc.a")
+fi
 for file in "$here/check_data.c" "$here/intro.c" "$here/trophies.c" "$here/profile.c" "$common/debugScreen.c" "$here/main.c" "$here/name_input.c" "$here/frontend.c" "$here/runtime.c" "$here/menu_assets.c" "$here/graphics.c" "$here/audio.c" "$here/font.c"; do
   arm-vita-eabi-gcc "${flags[@]}" -c "$file" -o "$(basename "$file").o"
 done
@@ -44,7 +55,7 @@ for fn in open fopen stat lstat access mkdir rmdir unlink remove rename opendir 
   wraps+=("-Wl,--wrap=$fn")
 done
 arm-vita-eabi-g++ -Wl,-q,-z,nocopyreloc,--no-enum-size-warning,--gc-sections,--defsym,__sce_headroom=0x10000 \
-  "${wraps[@]}" *.o -L"$tc/lib" -Wl,--start-group -lvitanative -lvita-sampler -lmonosgen-2.0 -lvitashim \
+  "${wraps[@]}" *.o "${open_launch_lib[@]}" -L"$tc/lib" -Wl,--start-group -lvitanative -lvita-sampler -lmonosgen-2.0 -lvitashim \
   -lkubridge_stub_weak -lSceKernelDmacMgr_stub -lSceLibKernel_stub -lSceKernelThreadMgr_stub \
   -lSceSysmodule_stub -lSceAppMgr_stub -lSceRtc_stub -lSceDisplay_stub -lSceCtrl_stub -lSceTouch_stub \
   -lvitaGL -lvitashark -lSceShaccCgExt -lmathneon -lSceShaccCg_stub -lSceGxm_stub -lSceCommonDialog_stub -lSceSysmem_stub -lSceKernelModulemgr_stub -lSceAppUtil_stub -lSceNpTrophy_stub -lSceAvPlayer_stub -lSceAudio_stub -ltaihen_stub -lScePgf_stub -lScePower_stub -lcurl -lmbedtls -lmbedx509 -lmbedcrypto -lzstd -lSceNet_stub -lSceNetCtl_stub -lz -lpthread -lm -lc -lstdc++ -Wl,--end-group -o player.elf

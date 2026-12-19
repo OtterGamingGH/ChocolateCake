@@ -9,6 +9,9 @@
 #include <GL/gl.h>
 #define glOrthof glOrtho
 #endif
+#ifdef CC_OPEN_LAUNCH_SHADER
+#include "open_launch_draw.h"
+#endif
 #include <stdlib.h>
 #include <math.h>
 #include <stdio.h>
@@ -183,6 +186,9 @@ void cc_video_quad(void){glDisable(GL_BLEND);quad();glEnable(GL_BLEND);}
 // Upload once before AVPlayer starts. Keep the same frame through decoder
 // shutdown, trophy registration, world load and managed scene construction.
 static GLuint launch;
+#ifdef CC_OPEN_LAUNCH_SHADER
+static int use_open_launch;
+#endif
 int cc_launch_prepare(void){
     gzFile input=gzopen(CC_MEDIA "/launch.gz","rb");
     if(!input)return 0;
@@ -192,11 +198,21 @@ int cc_launch_prepare(void){
         glGenTextures(1,&launch);upload(launch,960,544,rgba,GL_CLAMP_TO_EDGE);
     }
     free(rgba);gzclose(input);
+#ifdef CC_OPEN_LAUNCH_SHADER
+    if(launch)use_open_launch=cc_open_launch_init("ux0:data/ChocolateCake/cache-open-launch",cc_status);
+#endif
     return launch!=0;
 }
 int cc_launch_draw(void){
     if(!launch)return 0;
-    glBindTexture(GL_TEXTURE_2D,launch);cc_video_quad();
+    glBindTexture(GL_TEXTURE_2D,launch);
+#ifdef CC_OPEN_LAUNCH_SHADER
+    if(use_open_launch){
+        glDisable(GL_BLEND);cc_profile_draw();cc_open_launch_draw(screen_quad);glEnable(GL_BLEND);
+        return 1;
+    }
+#endif
+    cc_video_quad();
     return 1;
 }
 void cc_launch_release(void){

@@ -17,6 +17,7 @@ DEFAULT_LIMITS = {
     "pixel_max": 0.095,
     "edge_rmse_max": 0.012,
     "alpha_max": 0.035,
+    "wrap_edge_max": 0.06,
     "tile_ssim_min": 0.965,
 }
 
@@ -96,7 +97,7 @@ def min_tile_ssim(reference, candidate):
     return float(np.clip(ssim.min(), -1, 1))
 
 
-def grade(reference, candidate, color_space, render_size, filtering):
+def grade(reference, candidate, color_space, render_size, filtering, *, wrap="clamp"):
     lut = linear_table(color_space)
     a, b = reference[..., 3].astype(np.float32) / 255, candidate[..., 3].astype(np.float32) / 255
     rgb_a = lut[reference[..., :3]] * a[..., None]
@@ -115,6 +116,10 @@ def grade(reference, candidate, color_space, render_size, filtering):
             delta = left - right
             # Pixels on a transparent contour are counted even if RGB matches.
             edge_delta = delta[edges]
+            # Change in the signed color jump on periodic boundaries. This
+            # tests the seam, not a reconstruction of actual GPU filtering.
+            wrap_delta = max(float(np.abs(delta[-1] - delta[0]).max()),
+                             float(np.abs(delta[:, -1] - delta[:, 0]).max())) if wrap == "repeat" else 0
             scores.append({
                 "size": list(size),
                 "background": "white" if bg else "black",
@@ -122,6 +127,7 @@ def grade(reference, candidate, color_space, render_size, filtering):
                 "pixel_max": float(np.abs(delta).max()),
                 "edge_rmse": float(np.sqrt(np.mean(edge_delta ** 2))) if edge_delta.size else 0,
                 "alpha_max": float(np.abs(ar - br).max()),
+                "wrap_edge_max": wrap_delta,
                 "tile_ssim": min_tile_ssim(left, right),
             })
     return scores
@@ -196,7 +202,7 @@ def analyze(data, *, usage, color_space, filtering="linear", wrap="clamp", mippe
         except (OSError, ValueError, NotImplementedError, TypeError) as error:
             report["candidates"].append({"format": name, "status": "unavailable", "reason": str(error)})
             continue
-        scores = grade(pixels, decoded, color_space, render_size, filtering)
+        scores = grade(pixels, decoded, color_space, render_size, filtering, wrap=wrap)
         reasons = list(failures(scores, DEFAULT_LIMITS))
         report["candidates"].append({
             "format": name,
