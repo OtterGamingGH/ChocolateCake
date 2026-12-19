@@ -2,11 +2,15 @@
 
 This is the shared guide for Codex and other coding agents. Start with the current release section in [README.md](README.md) and [the implementation notes](REFERENCE-01.24.md). Older sections document earlier releases. Use the source directory that contains this file as your working directory.
 
+**Code quality is a project requirement:** read [CODE-QUALITY.md](CODE-QUALITY.md) before editing source. It defines formatting, spacing, comment, logging/color, testing and agent hand-off standards. Follow [DEBUGGING.md](DEBUGGING.md) for stable tags and log levels.
+
 ## Before changing code
 
 1. Check the user's requested scope, inspect the current files and preserve unrelated edits. Work from the user's matching PC installation and supplied artwork. Keep the installation read-only.
 2. Save an initial checkpoint if there is no verified snapshot of the starting state. Save a separate verified source archive after **each major change**. Use a fresh label every time. Keep previous working archives intact.
 3. Put archives outside the source tree. The snapshot tool includes hidden rule directories and reads every archived file back. Keep the verified archive in the project owner's Library alongside the release sources when that storage is available. Otherwise retain it in the chosen backup directory.
+4. Make focused, reviewable changes. Do not reformat unrelated files or claim tests passed unless they were actually run.
+5. When finished, report changed files, reasoning, exact validation commands, unrun checks, risks and next steps.
 
 ```bash
 python3 tools/checkpoint.py 01.24-before-next-change --out ../backups
