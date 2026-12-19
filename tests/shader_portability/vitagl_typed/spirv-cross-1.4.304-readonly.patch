@@ -1,0 +1,16 @@
+--- a/src/spirv/spirv_cross_adapter.cpp
++++ b/src/spirv/spirv_cross_adapter.cpp
+@@ -196,7 +196,12 @@
+     return false;
+ #else
+     try {
+-        spirv_cross::Compiler compiler(words);
++        // SPIRV-Cross 1.4.304 has the same IR, but not the newer get_ir accessor.
++        struct ReadableCompiler : spirv_cross::Compiler {
++            using spirv_cross::Compiler::Compiler;
++            const spirv_cross::ParsedIR &get_ir() const { return ir; }
++        };
++        ReadableCompiler compiler(words);
+         const std::string name = (entrypoint && *entrypoint) ? entrypoint : "main";
+         const spv::ExecutionModel model = stage == backend::TypedStage::Fragment ?
+             spv::ExecutionModelFragment : spv::ExecutionModelVertex;
