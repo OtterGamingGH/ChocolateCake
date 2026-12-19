@@ -1,6 +1,6 @@
 # Version and Engine Baselines
 
-This page records the versions used as references by the project. It deliberately separates confirmed project information from versions that still need to be checked against a locally owned PC installation.
+This page records the concise versions used as references by the project. For the chronological history of Unity's Vita support, Plague Inc: Evolved releases, and ChocolateCake milestones, see [VERSION-HISTORY.md](VERSION-HISTORY.md). This page deliberately separates confirmed project information from versions that still need to be checked against a locally owned PC installation.
 
 ## Current reference table
 
