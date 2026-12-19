@@ -173,3 +173,30 @@ check. Wall-clock medians from process launch:
 AOT reached the title sooner but took longer to complete this particular
 save/reload replay. This trace also renders captures and performs disk I/O.
 It does not measure typical gameplay FPS or isolate the save routine.
+
+### Longer gameplay routes and log export
+
+Run `python3 tests/campaign_playtest.py /path/to/linux/run.sh --backend aot
+--out /path/to/new-report` (as one command, with the matched data and
+`CC_AOT_PLAYER` set). It runs actual Classic and Cure input routes in fresh
+profiles without frame readback, asserts that the game saved and reopened
+the same day and mode, and preserves each log and a JSON report. Use
+`--backend mono` for the older launcher or `--mode Classic` for one route.
+
+The extended Classic Linux AOT route started in Algeria, accepted infection
+and DNA inputs, evolved Nausea, and saved and loaded on day 170. The separate
+Cure route returned to the Cure map after a day 43 save and reload. These are
+route checks, not a proof of matching simulation RNG, all mechanics, or
+win/loss rules.
+
+For a profiling build with samples already collected:
+
+```sh
+python3 tools/cakeprof.py --run before /path/to/before.log \
+  --run after /path/to/after.log --out /path/to/new-profile-report
+```
+
+The exporter writes every 60-frame sample window and scene markers to CSV,
+plus JSON with frame-weighted averages and per-window statistics. Windows
+that crossed a scene transition are marked Mixed. The JSON labels median
+window percentiles explicitly; they are not whole-run percentiles.
