@@ -471,7 +471,9 @@ static void draw_spread(const int16_t *markers,int count,float *v){
         glColor4ub(255,255,255,255);
     }
 }
+#include "spread_dots.inc"
 void cc_load_marks(const char *path){
+    load_spread_dots();
     load_spread();
     unsigned char data[128*32*4];
     FILE *file=fopen(path,"rb");
@@ -490,16 +492,17 @@ void cc_load_marks(const char *path){
     }
     fclose(file);
 }
-void cc_map_marks(const int16_t *markers,int count,int x,int y){
+void cc_map_marks_colored(const int16_t *markers,int count,int x,int y,const uint32_t *colors){
     static float vertices[3*256*4*4];
-    if(count>256)count=256;
+    const int marker_count=count>256?256:count;
     glEnable(GL_SCISSOR_TEST);
     glScissor(0,0,960,544);
     world_projection(NULL);
+    draw_spread_dots(markers,count,colors?colors+240:NULL);
     if(show_clouds && cloud_tex)draw_clouds();
     if(hub_sheet){
         int n=0;
-        for(int i=0;i<count;i++){
+        for(int i=0;i<marker_count;i++){
             int t=markers[3*i+2]-600;
             if(t<0||t>3)continue;
             float cx=20+markers[i*3],cy=114+markers[i*3+1],r=4.5f/zoom_level;
@@ -515,13 +518,13 @@ void cc_map_marks(const int16_t *markers,int count,int x,int y){
             cc_profile_draw();glDrawArrays(GL_QUADS,0,n/4);
         }
     }
-    draw_vehicles(markers,count);
-    if(count && marker_sheet){
-        draw_spread(markers,count,vertices);
+    draw_vehicles(markers,marker_count);
+    if(marker_count && marker_sheet){
+        draw_spread(markers,marker_count,vertices);
         int quads=0;
         float unit=1.f/zoom_level;
         // Submit all shadows first so they never darken a nearby icon.
-        for(int layer=0;layer<2;layer++)for(int i=0;i<count;i++){
+        for(int layer=0;layer<2;layer++)for(int i=0;i<marker_count;i++){
             int packed=markers[3*i+2]-1024;
             if(packed<0 || packed/32>=202 || packed%32>=29)continue;
             int slot=packed%32;
@@ -705,6 +708,10 @@ int cc_world_draw(const uint32_t *colors,int selected){
     screen_projection();glEnable(GL_BLEND);
     glBindTexture(GL_TEXTURE_2D,texture);textured_quad(upside_down);
     return 1;
+}
+
+void cc_map_marks(const int16_t *markers,int count,int x,int y){
+    cc_map_marks_colored(markers,count,x,y,NULL);
 }
 
 void cc_overlay(const uint32_t *pixels){

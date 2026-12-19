@@ -81,7 +81,7 @@ static void map(CcArray *ids,int x,int y,int selected){
 static void campaign(CcArray *ids,CcArray *colors,CcArray *markers,int count,int x,int y,int selected){
     if(!ids){cc_campaign(NULL,NULL,NULL,0,0,0,0);return;}
     if(!colors || !markers || cc_vm_length(ids)!=920u*365u ||
-       cc_vm_length(colors)!=256 || count<0 || count>256 ||
+       cc_vm_length(colors)!=256 || count<0 || count>CC_MAP_MARK_LIMIT ||
        cc_vm_length(markers)<(unsigned)count*3)return;
     cc_campaign(cc_vm_items(ids,unsigned char),(const uint32_t*)cc_vm_items(colors,uint32_t),
                 (const int16_t*)cc_vm_items(markers,int16_t),count,x,y,selected);

@@ -15,5 +15,7 @@ void cc_present_ngui(void);
 int cc_glyph(const unsigned char *font,int length,int size,int code,int *metrics,
              unsigned char *bitmap,int capacity);
 
+#define CC_SPREAD_DOT_LIMIT 1536
+#define CC_MAP_MARK_LIMIT (256+CC_SPREAD_DOT_LIMIT)
 void cc_campaign(const unsigned char *ids,const uint32_t *colors,const int16_t *markers,
                  int count,int x,int y,int selected);

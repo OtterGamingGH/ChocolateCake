@@ -1,6 +1,6 @@
 """Build the Vita install pair from one stage without packing user files."""
 from pathlib import Path
-import argparse, hashlib, json, os, struct, tempfile, zipfile
+import argparse, hashlib, json, math, os, struct, tempfile, zipfile
 from data_pack import COOKED
 
 VERSION='01.25'
@@ -10,6 +10,35 @@ DATA_VERSION='01.25'
 VITA_FILES=('eboot.bin','sce_sys/param.sfo','sce_sys/icon0.png','sce_sys/pic0.png',
             'sce_sys/livearea/contents/template.xml','sce_sys/livearea/contents/bg0.png',
             'sce_sys/livearea/contents/startup.png','sce_sys/trophy/CHOC00001_01/TROPHY.TRP','sce_sys/trophy/CHOC00001_02/TROPHY.TRP')
+
+SPREAD_DOTS = 'media/spread-dots.bin'
+SPREAD_DOTS_HEAD = struct.Struct('<4s3f256f')
+SPREAD_DOTS_PALETTES = SPREAD_DOTS_HEAD.size + 128*64*4
+SPREAD_DOTS_SIZE = SPREAD_DOTS_PALETTES + 6*32
+
+def validate_spread_dots(raw):
+    if len(raw) != SPREAD_DOTS_SIZE:
+        raise ValueError('Unexpected spread sprite payload length')
+    magic, scale, low, high, *area = SPREAD_DOTS_HEAD.unpack_from(raw)
+    if (magic != b'CCD2' or not all(math.isfinite(x) for x in (scale, low, high, *area))
+        or not 1 <= scale <= 200 or not 0 < low <= high <= 1
+        or area[0] != 0 or any(not 0 <= x < 100000000 for x in area) or not any(area)):
+        raise ValueError('Invalid spread sprite metadata')
+    for i in range(6):
+        ratios = struct.unpack_from('<3I', raw, SPREAD_DOTS_PALETTES + 32*i + 12)
+        if not any(ratios) or max(ratios) > 1000:
+            raise ValueError('Invalid spread sprite palette weights')
+
+def optional_launch_media(stage):
+    # This file is regenerated from the player's own game by the patcher.
+    # App-local placement keeps old external pack fingerprints compatible.
+    spread = stage/'sce_sys'/SPREAD_DOTS
+    if not spread.exists() and not spread.is_symlink():
+        return {}
+    if spread.is_symlink() or not spread.is_file() or spread.stat().st_size != SPREAD_DOTS_SIZE:
+        raise ValueError('Invalid staged spread sprite file')
+    validate_spread_dots(spread.read_bytes())
+    return {SPREAD_DOTS: spread}
 
 def sha(path):
     with path.open('rb') as f:
@@ -37,6 +66,7 @@ def content(stage):
         for f in sorted(folder.rglob('*')):
             if not f.is_file():continue
             key=f.relative_to(stage/'sce_sys').as_posix()
+            if key==SPREAD_DOTS:continue
             if key=='frontend/prefabs.bin':f=compact/'sce_sys'/key
             add('Content/'+key,f)
     for group in ('Managed','lib','etc'):tree(stage/group,'Runtime/'+group)
@@ -85,6 +115,7 @@ def check_sfo(raw):
     print('SFO verified',fields['TITLE'],fields['STITLE'],fields['TITLE_ID'],fields['APP_VER'])
 
 def package(stage,build,vpk,data):
+    package_media=optional_launch_media(stage)
     files=content(stage)
     man=manifest(files)
     if (build/'cc_data_list.h').read_text()!=header(files,man):
@@ -98,12 +129,15 @@ def package(stage,build,vpk,data):
         vp,dp=Path(vd)/'launcher.vpk',Path(dd)/'data.zip'
         with zipfile.ZipFile(vp,'w',zipfile.ZIP_DEFLATED) as z:
             for name in VITA_FILES:z.write(stage/name,name)
+            for name,src in package_media.items():z.write(src,name)
         with zipfile.ZipFile(dp,'w',zipfile.ZIP_DEFLATED,compresslevel=4) as z:
             for name,src in files.items():z.write(src,'Evolved/'+name)
             z.writestr('Evolved/Content/pack.id',pack_id(man))
             z.writestr('Evolved/files.sha256',man)
         with zipfile.ZipFile(vp) as z:
-            if z.testzip() or set(z.namelist())!=set(VITA_FILES):raise ValueError('Invalid VPK')
+            if z.testzip() or sorted(z.namelist())!=sorted([*VITA_FILES,*package_media]):raise ValueError('Invalid VPK')
+            for name,src in package_media.items():
+                if z.read(name)!=src.read_bytes():raise ValueError('Mismatched VPK media '+name)
         with zipfile.ZipFile(dp) as z:
             if z.read('Evolved/files.sha256')!=man or z.read('Evolved/Content/pack.id')!=pack_id(man):
                 raise ValueError('Manifest mismatch')

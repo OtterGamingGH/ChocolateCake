@@ -53,6 +53,12 @@ exact pack ID and fail rather than producing a misleading install, or build
 a matching launcher from `BuildStage` as described in the build guide.
 CakePatch does not install or modify a VPK.
 
+Newer ChocolateCake stages also cook a small set of map-spread sprites
+from that same local game. It is app-local media, included by the VPK build
+from `BuildStage`, not another file required by the external data manifest.
+A Vita launcher update with those sprites does not require reinstalling
+otherwise matching data.
+
 ### Reproducing the paired AOT data pack
 
 For the CakePatch-paired AOT 01.25 build, use

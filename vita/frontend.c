@@ -140,7 +140,8 @@ void cc_campaign(const unsigned char *ids,const uint32_t *colors,const int16_t *
     cc_game_background(ids!=NULL);
     if(!ids)return;
     if(cc_world_draw(colors,selected)){
-        cc_map_marks(markers,count,cursor_x,cursor_y);
+        cc_map_marks_colored(markers,count<0?0:count>CC_MAP_MARK_LIMIT?CC_MAP_MARK_LIMIT:count,
+                             cursor_x,cursor_y,colors);
         return;
     }
     const int overlay=(colors[0]>>24)==CC_COUNTRY_OVERLAY_TAG;
@@ -170,6 +171,7 @@ void cc_campaign(const unsigned char *ids,const uint32_t *colors,const int16_t *
     }
     for(int i=0;i<count;i++){
         int x=markers[i*3],y=markers[i*3+1],type=markers[i*3+2];
+        if((type&0xfe00)==0x4000)continue; // Optional GL stamps never become stock fallback dots.
         if(type==0 || type>=4)campaign_dot(x,y,2,0xffe6e6d6);
         else {
             campaign_dot(x,y,7,0xff2b251a);

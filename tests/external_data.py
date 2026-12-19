@@ -2,7 +2,10 @@
 from pathlib import Path
 from zipfile import ZipFile
 from tempfile import TemporaryDirectory
-import hashlib, subprocess, argparse, os, struct, zlib
+import hashlib, subprocess, argparse, os, struct, sys, zlib
+
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
+from vita_package import VITA_FILES, SPREAD_DOTS, validate_spread_dots
 
 def check(ok,what):
     if not ok: raise RuntimeError(what)
@@ -22,15 +25,22 @@ def segments(b):
 def verify(vpk,data):
     with ZipFile(vpk) as z:
         check(z.testzip() is None,'VPK CRC')
-        check(set(z.namelist())=={'eboot.bin','sce_sys/param.sfo','sce_sys/icon0.png','sce_sys/pic0.png','sce_sys/trophy/CHOC00001_01/TROPHY.TRP','sce_sys/trophy/CHOC00001_02/TROPHY.TRP',
-              *('sce_sys/livearea/contents/'+f for f in ('bg0.png','startup.png','template.xml'))},'VPK contents')
+        expected=list(VITA_FILES)
+        if 'LICENSE-DN2CPP-PAL.txt' in z.namelist():
+            license_path=Path(__file__).resolve().parents[1]/'vita/dn2cpp-PAL-LICENSE'
+            check(z.read('LICENSE-DN2CPP-PAL.txt')==license_path.read_bytes(),'Unexpected PAL license')
+            expected.append('LICENSE-DN2CPP-PAL.txt')
+        if SPREAD_DOTS in z.namelist():
+            validate_spread_dots(z.read(SPREAD_DOTS))
+            expected.append(SPREAD_DOTS)
+        check(sorted(z.namelist())==sorted(expected),'VPK contents')
         image=b''.join(segments(z.read('eboot.bin')))
         for x in [b'app0:/sce_sys/',b'app0:/lib',b'app0:/etc',b'app0:/Managed']:
             check(x not in image,'Stale launch path '+str(x))
         for x in [b'Content/media/%s.pcm', b'Content/frontend/ngui.bin', b'Runtime/lib/mono/4.5',
                   b'Runtime/Managed/Player.exe',b'Runtime/etc']:
             check(b'ux0:data/Evolved/'+x in image,'Missing launch path '+str(x))
-        print('Launcher PASS, nine files and external SELF paths')
+        print(f'Launcher PASS, {len(expected)} files and external SELF paths')
     with ZipFile(data) as z:
         man=z.read('Evolved/files.sha256')
         mark=z.read('Evolved/Content/pack.id')

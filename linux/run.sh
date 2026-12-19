@@ -54,6 +54,13 @@ if [[ ${1:-} == --trace && ${CC_TRACE_GENES:-} == bonus_dna ]]; then
 fi
 cd "$work"
 if [[ -f "$root/cc_data_list.h" ]]; then
+    if [[ -f "$root/media/spread-dots.bin" ]]; then
+        if [[ -e app0: && ! -L app0: ]]; then
+            echo "Reserved launcher path already exists at $work/app0:. Leaving it unchanged." >&2
+            exit 2
+        fi
+        ln -sfnT "$root" app0:
+    fi
     # Keep profiles and local scenarios outside the shipped payload.
     # An old profile may contain links to 01.17 files. Leave them alone.
     for name in Content Runtime; do

@@ -26,7 +26,8 @@ sealed partial class CampaignView : IDisposable {
     readonly Country[] countries;
     readonly Dictionary<Country,int> indices=new Dictionary<Country,int>();
     readonly string[] names; readonly int worldPortrait;
-    readonly short[] markers=new short[256*3];
+    readonly short[] markers;
+    readonly MapSpreadDots spreadDots;
     readonly uint[] colors=new uint[256];
     readonly Vector2[] centers;
     float multiplier;
@@ -66,6 +67,8 @@ sealed partial class CampaignView : IDisposable {
         var keys=File.ReadAllLines(Path.Combine(content,"countries.txt"));
         if(keys.Length>=255)throw new InvalidDataException("Map country count");
         worldPortrait=Array.IndexOf(keys,"united_kingdom")+1;centers=FindCenters(keys.Length+1);
+        spreadDots=MapSpreadDots.Load(content,ids,keys.Length+1);
+        markers=new short[(256+(spreadDots==null?0:MapSpreadDots.Limit))*3];
         session=new ClassicSession(scene,keys,type,difficulty,chosenName,mode,scenarioId,geneIds,strain,save!=null);
         try {
             LoadBubbles(content);
@@ -504,6 +507,7 @@ sealed partial class CampaignView : IDisposable {
             colors[i]=0xff000000 | red | green<<8 | blue<<16;
         }
         int count=0;
+        spreadDots?.BeginRoutes();
         foreach(var vehicle in session.Vehicles) {
             if(vehicle.type==Vehicle.EVehicleType.Meteor)continue;
             int origin,dest;
@@ -511,10 +515,14 @@ sealed partial class CampaignView : IDisposable {
                !indices.TryGetValue(vehicle.destination,out dest))continue;
             Vector2 point,direction;
             float distance;
-            if(!session.Routes.Sample(vehicle,out distance,out point,out direction)){
+            if(session.Routes==null || !session.Routes.Sample(vehicle,out distance,out point,out direction)){
                 point=Vector2.Lerp(centers[origin],centers[dest],vehicle.travelProgress);
                 direction=centers[dest]-centers[origin];
             }
+            if(spreadDots!=null && overlay && (vehicle.type==Vehicle.EVehicleType.Boat ||
+               vehicle.type==Vehicle.EVehicleType.Airplane) && (vehicle.infectedTotal>0 || vehicle.zombieTotal>0 ||
+               vehicle.actingDisease==disease) && CGameManager.game.CanSeeDots(disease,vehicle.source))
+                spreadDots.Track(vehicle,point);
             int heading=(int)Math.Round(Math.Atan2(direction.x,-direction.y)*128/Math.PI)&255;
             Mark(ref count,point,4+heading+(vehicle.type==Vehicle.EVehicleType.Boat?256:0));
         }
@@ -525,10 +533,10 @@ sealed partial class CampaignView : IDisposable {
             if(c.hasAirports && air.HasValue)Mark(ref count,air.Value,c.airportStatus?600:602);
             if(c.hasPorts && port.HasValue)Mark(ref count,port.Value,c.portStatus?601:603);
         }
-        return count;
+        return spreadDots!=null?spreadDots.Append(markers,count,colors,session,countries):count;
     }
     void Mark(ref int count,Vector2 point,int type) {
-        if(count==markers.Length/3)return;
+        if(count>=256)return;
         markers[count*3]=(short)point.x;
         markers[count*3+1]=(short)point.y;
         markers[count*3+2]=(short)type;
