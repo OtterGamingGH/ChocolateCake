@@ -1,12 +1,15 @@
 # ChocolateCake
 
-Experimental PS Vita port of Plague Inc: Evolved. This repository contains the
-**01.25 source snapshot and ongoing v2 optimizations**, not an installable
-release. Some historical documents describe 01.24 or older builds.
+Experimental PS Vita port of Plague Inc: Evolved. The primary Vita
+launcher compiles the managed game code ahead of time with dn2cpp;
+embedded Mono remains a separate fallback. This repository distributes
+source, not the original game. The **01.25** package label is distinct
+from the [0.1 release candidate notes](RELEASE-0.1-RC.md).
 
 ## Build inputs
 
-Start with the [contributor and build guide](AGENTS.md). Use a matching,
+Start with the [AOT launcher guide](AOT-LAUNCHER.md) for the primary build
+and the [contributor guide](AGENTS.md) for tools and the Mono fallback. Use a matching,
 locally owned PC installation of Plague Inc: Evolved and keep it read-only.
 The [input SHA-256 manifest](evidence/input-sha256.txt) identifies the files
 the staging script checks. The build also needs VitaSDK, the matching Vita
@@ -21,7 +24,8 @@ Keep staged game files, saves, and build outputs outside the source tree.
 - [Optimization guides v2 (ZIP)](ChocolateCake_Individual_Guides_v2.zip)
 - [Open shader compiler and Vita3K translation fixture](tests/shader_portability/README.md)
 - [dn2cpp readiness check](DN2CPP.md)
-- [Primary experimental AOT launcher](AOT-LAUNCHER.md)
+- [Opening movie and replaceable decoder](OPEN-INTRO.md)
+- [Country spread renderer](tests/MAP-SPREAD.md)
 - [Offline codec quality audit](CAKECODEC.md)
 - [Lossless off-device transfer archives](CAKEARCHIVE.md)
 - [Launch-picture shader and persistent cache](tests/open_launch_shader/README.md)
@@ -59,4 +63,4 @@ artwork, and trademarks are not granted under the source license.
 
 ## 0.1 release candidate
 
-See [the RC1 baseline and release checks](RELEASE-0.1-RC.md).
+See [the RC baselines and verified release checks](RELEASE-0.1-RC.md).
