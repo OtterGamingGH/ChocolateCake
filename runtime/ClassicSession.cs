@@ -59,6 +59,16 @@ namespace ChocolateCake {
         public IList<Vehicle> Vehicles {get{return travel;}}
         public int Arrivals {get;private set;}
         public event Action<long,string> NecroaDisplay;
+        public event Action<Country,Vehicle.EVehicleType,bool,Vector3?> SpreadArrival;
+        internal void ShowSpreadArrival(Vehicle vehicle,Vector3? position){
+            var display=SpreadArrival;
+            if(display==null || vehicle==null || vehicle.destination==null)return;
+            int local=World.diseases.IndexOf(Disease);
+            if(local<0)return;
+            bool infected=vehicle.infected!=null && local<vehicle.infected.Length && vehicle.infected[local]>0;
+            bool zombies=vehicle.zombies!=null && local<vehicle.zombies.Length && vehicle.zombies[local]>0;
+            if(infected || zombies)display(vehicle.destination,vehicle.type,infected,position);
+        }
         internal void ShowNecroaDisplay(long amount,Vector3 position){
             var display=NecroaDisplay;
             if(display==null||amount<=0)return;
@@ -403,7 +413,9 @@ namespace ChocolateCake {
         [Bind(typeof(CInterfaceManager),"SetupGameHUD")] public static void Setup(CInterfaceManager self,bool replay) {}
         [Bind(typeof(CInterfaceManager),"SetSpeedState")] public static void Speed(CInterfaceManager self,int speed,int theme,int value) {}
         [Bind(typeof(IGame),"CheckCureAnimation")] public static void CureAnimation(IGame self) {}
-        [Bind(typeof(IGame),"AddVehicleSpreadWave")] public static void SpreadWave(IGame self,Vehicle vehicle,Vector3? position) {}
+        [Bind(typeof(IGame),"AddVehicleSpreadWave")] public static void SpreadWave(IGame self,Vehicle vehicle,Vector3? position) {
+            ClassicSession.Current?.ShowSpreadArrival(vehicle,position);
+        }
         [Bind(typeof(DiseaseTrailParticles),"SetDiseaseTransferRoute")]
         public static void TravelTrail(DiseaseTrailParticles self,int index,Country source,Country destination,Vehicle.EVehicleType type) {}
         [Bind(typeof(CInterfaceManager),"SpawnVehicles")] public static void Vehicles(CInterfaceManager self,List<Vehicle> vehicles) {

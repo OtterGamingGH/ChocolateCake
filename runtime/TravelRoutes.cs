@@ -52,7 +52,20 @@ namespace ChocolateCake {
                 while(r.BaseStream.Position<r.BaseStream.Length)seaports[r.ReadByte()]=Point.Read(r);
             }
         }
-        public bool Sample(Vehicle vehicle,out float distance,out Vector2 pos,out Vector2 heading){
+        public Vector2? ProjectPoint(Vector3 world,float scale){
+        // The baker stores each original position and the same affine
+        // map projection. One known point supplies the map translation.
+        for(int i=1;i<airports.Length;i++){
+            Point? p=airports[i]??seaports[i];
+            if(p.HasValue){
+                var origin=p.Value;
+                var delta=world-origin.World;
+                return origin.Map+new Vector2(delta.x*scale,-delta.y*scale);
+            }
+        }
+        return null;
+    }
+    public bool Sample(Vehicle vehicle,out float distance,out Vector2 pos,out Vector2 heading){
             distance=0;pos=heading=Vector2.zero;
             int a,b;
             if(!ids.TryGetValue(vehicle.source.id,out a) || !ids.TryGetValue(vehicle.destination.id,out b))return false;

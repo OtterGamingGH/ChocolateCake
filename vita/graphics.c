@@ -50,7 +50,7 @@ struct cached_texture {
 };
 static struct cached_texture cache[128];
 static unsigned clock_tick,cache_bytes;
-static unsigned batch_count;
+static unsigned batch_count,terrain_color_count;
 static const float screen_quad[]={0,0,0,0,960,0,1,0,960,544,1,1,0,544,0,1};
 
 static void upload_format(GLuint name,unsigned w,unsigned h,const void *pixels,int wrap,
@@ -124,7 +124,7 @@ static GLuint material_file(const char *path,int width){
 }
 int cc_world_load(const char *path){
     gzFile file=gzopen(path,"rb");
-    unsigned header[3],ntex=0,nbatch=0,loaded=0,total=0;
+    unsigned header[3],ntex=0,nbatch=0,loaded=0,total=0,country_count=1;
     if(!file)return 0;
 #ifdef CC_OPEN_TERRAIN_SHADER
     int open_land=0;
@@ -164,6 +164,7 @@ int cc_world_load(const char *path){
         if(!read_exact(file,desc,sizeof(desc)) || desc[0]>=ntex || desc[1]>255 ||
            !desc[2] || desc[2]%3 || desc[2]>65535 || total+desc[2]>500000)goto fail;
         b->texture=desc[0];b->country=desc[1];b->count=desc[2];
+        if(b->country>=country_count)country_count=b->country+1;
         total+=b->count;
         unsigned bytes=b->count*5*sizeof(float);
         float *vertices=malloc(bytes);
@@ -231,7 +232,7 @@ int cc_world_load(const char *path){
     else cc_status("Sea flow or cloud materials unavailable");
     load_vehicles();
     cc_load_marks(CC_MEDIA "/marks.rgba");
-    batch_count=nbatch;
+    batch_count=nbatch;terrain_color_count=country_count;
 #ifdef __vita__
     if(!land_cpu_light){
         for(unsigned i=2;i<nbatch;i++){free(batches[i].face_light);batches[i].face_light=NULL;}
@@ -498,7 +499,7 @@ void cc_map_marks_colored(const int16_t *markers,int count,int x,int y,const uin
     glEnable(GL_SCISSOR_TEST);
     glScissor(0,0,960,544);
     world_projection(NULL);
-    draw_spread_dots(markers,count,colors?colors+240:NULL);
+    draw_spread_dots(markers,count,colors);
     if(show_clouds && cloud_tex)draw_clouds();
     if(hub_sheet){
         int n=0;
@@ -697,13 +698,13 @@ int cc_world_draw(const uint32_t *colors,int selected){
         glClear(GL_DEPTH_BUFFER_BIT);glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);
         draw_terrain(colors,selected,0,camera);glDisable(GL_DEPTH_TEST);screen_projection();return 1;
     }
-    if(old_x!=focus_x || old_y!=focus_y || old_zoom!=zoom_level || previous_selection!=selected || memcmp(previous,colors,sizeof(previous))){
+    if(old_x!=focus_x || old_y!=focus_y || old_zoom!=zoom_level || previous_selection!=selected || memcmp(previous,colors,terrain_color_count*sizeof(*previous))){
         glBindFramebuffer(GL_FRAMEBUFFER,target);
         glClearColor(0,0,0,0);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
         glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);draw_terrain(colors,selected,0,camera);glDisable(GL_DEPTH_TEST);
         glBindFramebuffer(GL_FRAMEBUFFER,0);
         old_x=focus_x;old_y=focus_y;old_zoom=zoom_level;
-        previous_selection=selected;memcpy(previous,colors,sizeof(previous));
+        previous_selection=selected;memcpy(previous,colors,terrain_color_count*sizeof(*previous));
     }
     screen_projection();glEnable(GL_BLEND);
     glBindTexture(GL_TEXTURE_2D,texture);textured_quad(upside_down);

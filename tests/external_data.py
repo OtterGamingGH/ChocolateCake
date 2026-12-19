@@ -30,6 +30,14 @@ def verify(vpk,data):
             license_path=Path(__file__).resolve().parents[1]/'vita/dn2cpp-PAL-LICENSE'
             check(z.read('LICENSE-DN2CPP-PAL.txt')==license_path.read_bytes(),'Unexpected PAL license')
             expected.append('LICENSE-DN2CPP-PAL.txt')
+        source_notice='CHOCOLATECAKE-CORRESPONDING-SOURCE.txt'
+        gpl='LICENSE-ChocolateCake-GPL-3.0.txt'
+        if {source_notice,gpl}.intersection(z.namelist()):
+            project_license=Path(__file__).resolve().parents[1]/'LICENSE'
+            check(z.read(gpl)==project_license.read_bytes(),'Unexpected ChocolateCake source license')
+            check(b'https://github.com/OtterGamingGH/ChocolateCake/commit/' in z.read(source_notice),
+                  'Missing corresponding source revision')
+            expected.extend((gpl,source_notice))
         if OPEN_CODEC in z.namelist():
             check(z.read(OPEN_CODEC)[:4]==b'SCE\0','Invalid app-local open video decoder')
             for name in OPEN_CODEC_NOTICES:

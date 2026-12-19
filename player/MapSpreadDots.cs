@@ -8,8 +8,8 @@ using ChocolateCake;
 // textures. Keep a bounded, deterministic visible sample of those deposits
 // instead of allocating up to 57 extra textures on Vita.
 sealed class MapSpreadDots {
-    internal const int Limit=1536, PaletteStart=240;
-    const int Width=920,Height=365,PerCountry=128,RouteLimit=96,Tag=0x4000;
+    internal const int Limit=1536, PaletteStart=240, CountryTints=128;
+    const int Width=920,Height=365,RouteLimit=96,Tag=0x4000;
     readonly float[] areas=new float[256];
     readonly Palette[] palettes=new Palette[6];
     struct Palette {
@@ -18,18 +18,19 @@ sealed class MapSpreadDots {
         internal uint Dead,Route;
         internal int Total;
     }
-    readonly int[][] locations;
-    readonly int[] live, dead, visible;
+    readonly MapWaveField field;
     readonly float routeSpacing;
+    internal float Projection {get;private set;}
     readonly Dictionary<Vehicle,Route> routes=new Dictionary<Vehicle,Route>();
     readonly List<Vehicle> stale=new List<Vehicle>();
     readonly Dot[] routeDots=new Dot[RouteLimit];
-    int routeCount,routeHead,routeFrame,day=-1,liveTotal;
+    int routeCount,routeHead,routeFrame,day=-1;
+    float previousDraw;
     struct Route { internal int Id,Frame; internal float Progress,Distance; internal Vector2 Point; }
     struct Dot { internal Vector2 Point; internal int Code; }
 
     internal static MapSpreadDots Load(string content, byte[] map, int countries) {
-        if(countries>=PaletteStart)return null;
+        if(countries>PaletteStart-CountryTints)return null;
         // AOT's Unix CoreLib needs a slash before Vita device mounts.
         // Desktop reuses those mount names as physical relative directories.
         var app=(content.StartsWith("/ux0:",StringComparison.Ordinal)?"/":"")+"app0:/";
@@ -51,7 +52,7 @@ sealed class MapSpreadDots {
     MapSpreadDots(BinaryReader file,byte[] map,int countries) {
         float scale=file.ReadSingle(),min=file.ReadSingle(),max=file.ReadSingle();
         if(!(scale>=1 && scale<=200 && min>0 && max>=min && max<=1))throw new InvalidDataException("Spread stamp dimensions");
-        routeSpacing=scale*3;
+        routeSpacing=scale*3;Projection=scale;
         for(int i=0;i<areas.Length;i++){
             areas[i]=file.ReadSingle();
             if(i>0 && i<countries && !(areas[i]>0 && areas[i]<100000000))throw new InvalidDataException("Spread collider area");
@@ -69,37 +70,13 @@ sealed class MapSpreadDots {
             row.Dead=file.ReadUInt32();row.Route=file.ReadUInt32();
             palettes[p]=row;
         }
-        // An independent reservoir per country samples only its original
-        // land triangles. This never consumes Unity's gameplay RNG.
-        locations=new int[countries][];
-        live=new int[countries];dead=new int[countries];visible=new int[countries];
-        var seen=new int[countries];var seed=new uint[countries];
-        for(int i=1;i<countries;i++){locations[i]=new int[PerCountry]; seed[i]=Hash((uint)i);}
-        for(int i=0;i<map.Length;i++){
-            int id=map[i];
-            if(id==0 || id>=countries)continue;
-            int n=seen[id]++;
-            if(n>=PerCountry){
-                seed[id]=Hash(seed[id]);
-                n=(int)(seed[id]%(uint)(n+1));
-            }
-            if(n<PerCountry)locations[id][n]=i;
-        }
-        for(int i=1;i<countries;i++){
-            int n=Math.Min(PerCountry,seen[i]);
-            if(n!=PerCountry)Array.Resize(ref locations[i],n);
-            // Shuffle even tiny countries: the first deposit isn't tied to
-            // the top edge of the source map's raster scan.
-            for(int j=n-1;j>0;j--){
-                seed[i]=Hash(seed[i]);int k=(int)(seed[i]%(uint)(j+1));
-                int tmp=locations[i][j]; locations[i][j]=locations[i][k]; locations[i][k]=tmp;
-            }
-        }
+        field=new MapWaveField(map,areas,scale,countries);
+        previousDraw=Time.unscaledTime;
+    }
+    internal void Seed(int country,Vector2? point=null){
+        field.AddSeed(country,point.HasValue?(MapWaveField.Point?)new MapWaveField.Point(point.Value.x,point.Value.y):null);
     }
 
-    static uint Hash(uint x){
-        unchecked{x^=x>>16; x*=0x7feb352du; x^=x>>15; x*=0x846ca68bu; return x^(x>>16);}
-    }
     internal void BeginRoutes(){routeFrame++;}
     internal void Track(Vehicle vehicle,Vector2 point){
         Route s;
@@ -132,68 +109,69 @@ sealed class MapSpreadDots {
         if(!session.Started || disease.isCure || disease.isXenolithType)return count;
         var game=CGameManager.game;
         int group=0;
+        var tint=MapInfectionOverlay.Palette.Standard;
         switch(disease.diseaseType){
-        case Disease.EDiseaseType.NECROA: group=1;break;
-        case Disease.EDiseaseType.NEURAX: group=disease.scenario=="cuddlebug"?5:2;break;
-        case Disease.EDiseaseType.SIMIAN_FLU: group=3;break;
-        case Disease.EDiseaseType.VAMPIRE: group=4;break;
+        case Disease.EDiseaseType.NECROA: group=1;tint=MapInfectionOverlay.Palette.Necroa;break;
+        case Disease.EDiseaseType.NEURAX: group=disease.scenario=="cuddlebug"?5:2;
+            tint=group==5?MapInfectionOverlay.Palette.Cuddlebug:MapInfectionOverlay.Palette.Neurax;break;
+        case Disease.EDiseaseType.SIMIAN_FLU: group=3;tint=MapInfectionOverlay.Palette.Simian;break;
+        case Disease.EDiseaseType.VAMPIRE: group=4;tint=MapInfectionOverlay.Palette.Shadow;break;
         }
         var palette=palettes[group];
         for(int c=0;c<3;c++)colors[PaletteStart+c]=palette.Live[c];
         colors[PaletteStart+14]=palette.Dead;
         colors[PaletteStart+15]=palette.Route;
         if(day!=session.World.DiseaseTurn){
-            day=session.World.DiseaseTurn;liveTotal=0;
+            bool reconstruct=day<0 && session.World.DiseaseTurn>0;
+            day=session.World.DiseaseTurn;
             for(int i=1;i<countries.Length;i++){
                 var country=countries[i];var data=disease.GetLocalDisease(country);
-                int max=locations[i].Length;
-                if(max==0 || !game.CanSeeDots(disease,country)){
-                    live[i]=dead[i]=visible[i]=0;continue;
-                }
-                // Classic uses originalPopulation / (colliderArea / 3).
-                long peoplePerDot=Math.Max(1L,(long)Math.Round(country.originalPopulation/(areas[i]/3f)));
-                long affected=Math.Max(0,data.infectedPopulation) + Math.Max(0,data.zombiePopulation);
-                live[i]=(int)Math.Min(max,affected/peoplePerDot);
-                dead[i]=(palette.Dead>>24)==0?0:(int)Math.Min(max,Math.Max(0,country.deadPopulation)/peoplePerDot);
-                liveTotal+=Math.Min(max,live[i]+dead[i]);
+                long affected=Math.Max(0,data.infectedPopulation) +
+                    (disease.HasScenExtraPop()?0:Math.Max(0,data.zombiePopulation));
+                field.Observe(i,country.originalPopulation,affected,Math.Max(0,data.killedPopulation),
+                    data.infectedPercent,game.CanSeeDots(disease,country),(palette.Dead>>24)!=0,reconstruct);
+                // Original Classic infection material alpha is .7 * living share,
+                // not the multiplayer square-root alpha rule.
+                colors[CountryTints+i]=MapInfectionOverlay.DotTint(tint,country.deadPercent);
             }
         }
-
+        float now=Time.unscaledTime;
+        field.Tick(now-previousDraw,session.Speed);previousDraw=now;
         for(int i=0;i<routeCount;i++){
             Dot dot=routeDots[(routeHead+RouteLimit-routeCount+i)%RouteLimit];
-            Write(output,ref count,(int)dot.Point.x,(int)dot.Point.y,dot.Code);
+            Write(output,ref count,dot.Point.x,dot.Point.y,dot.Code,0);
         }
 
+        int sum=0;
+        foreach(var c in field.Countries)if(c!=null && c.CanDraw)sum+=c.Living+c.Deaths;
         const int room=Limit-RouteLimit;
-        for(int i=1;i<locations.Length && count<output.Length/3;i++){
-            int available=Math.Min(locations[i].Length,live[i]+dead[i]);
-            if(liveTotal>room)available=Math.Min(available,
-                Math.Max(1,(available*room)/liveTotal));
-            // The original emitter permits ten new living/dead stamps per
-            // update. Spread in the UI only, never altering simulation fields.
-            visible[i]=Math.Min(available,visible[i]+10);
-            for(int p=0;p<visible[i] && count<output.Length/3;p++){
-                int pos=locations[i][p];
-                uint hash=Hash((uint)pos+1u);
-                bool faded=(hash%((uint)(live[i]+dead[i])))<(uint)dead[i];
+        // Draw living and killed passes separately; these aren't interchangeable dots.
+        for(int pass=0;pass<2;pass++)for(int i=1;i<countries.Length;i++){
+            var c=field.Countries[i];
+            if(!c.CanDraw)continue;
+            int total=pass==0?c.Living:c.Deaths;
+            var points=pass==0?c.Live:c.Dead;
+            int budget=sum>room?Math.Max(1,(int)((long)total*room/sum)):total;
+            for(int k=0;k<budget && k<total && count<output.Length/3;k++){
+                var deposit=points[k*total/budget];uint style=deposit.Style;
                 int tone=14;
-                if(!faded){
-                    int chance=(int)((hash>>9)%(uint)palette.Total);
+                if(pass==0){
+                    int chance=(int)((style>>9)%(uint)palette.Total);
                     for(tone=0;tone<palette.Ratios.Length-1;tone++){
                         chance-=palette.Ratios[tone];
                         if(chance<0)break;
                     }
                 }
-                // Width interpolates between the original prefab extrema.
-                int code=Tag|(faded?0x100:0)|((int)((hash>>20)&15)<<4)|tone;
-                Write(output,ref count,pos%Width,pos/Width,code);
+                int code=Tag|(pass!=0?0x100:0)|((int)((style>>20)&15)<<4)|tone;
+                Write(output,ref count,deposit.Point.X,deposit.Point.Y,code,pass==0?i:0);
             }
         }
         return count;
     }
 
-    static void Write(short[] output,ref int count,int x,int y,int code){
-        if(count>=output.Length/3 || (uint)x>=Width || (uint)y>=Height)return;
-        output[3*count]=(short)x;output[3*count+1]=(short)y;output[3*count+2]=(short)code;count++;
+    static void Write(short[] output,ref int count,float x,float y,int code,int country){
+        if(count>=output.Length/3 || !(x>=0 && y>=0 && x<Width && y<Height))return;
+        output[3*count]=unchecked((short)(((int)(x*8))|((country&7)<<13)));
+        output[3*count+1]=unchecked((short)(((int)(y*8))|((country>>3)<<12)));output[3*count+2]=(short)code;count++;
     }
 }

@@ -33,3 +33,35 @@ country tint thresholds, or change infection, travel, deaths or DNA.
 - Read [Country infection color](COUNTRY-OVERLAY.md) for the separate
   material tint and whole-terrain flash test. A localized sprite is not
   the Vita terrain flash.
+
+## Country-local waves
+
+The earlier map scattered dots across an affected country as its totals
+grew. The original effect starts at the outbreak or arrival location and
+adds nearby deposits through land-constrained walks. The port now retains
+an independent, bounded wave history, uses the original distribution
+radius and branching behavior, and seeds infected transport at its
+actual airport or seaport. It separates live and dead waves, with a
+fourfold dead-deposit cost, and applies the original Classic living
+layer’s opacity and dead-color grading. Pausing stops visual growth.
+None of this consumes the simulation's random stream or changes gameplay.
+
+Run the standalone deterministic fixture with Mono:
+
+```sh
+mcs -out:/tmp/map-wave-field.exe player/MapWaveField.cs \
+  player/MapInfectionOverlay.cs tests/map_wave_field.cs
+mono /tmp/map-wave-field.exe
+```
+
+The check covers paused state, local seed distance, branching, country
+clipping, history, the independent visual random stream, and opacity.
+The same-save Linux launcher comparison preserves the three pre-map
+frames and shows clustered deposits on the day-337 Necroa map. A real
+China-to-India horde replay preserved the simulation outcome and
+triggered the visual wave callback at the actual destination.
+
+The port still reconstructs a bounded sample on loading an older save
+rather than restoring Unity's exact texture history. It does not
+reproduce the separate Unity bloom shader or all special-mode effects.
+These tests do not establish pixel-identical rendering.

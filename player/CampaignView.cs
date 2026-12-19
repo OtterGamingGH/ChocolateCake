@@ -92,6 +92,20 @@ sealed partial class CampaignView : IDisposable {
                 names[id]=Local(country.name);
                 indices.Add(country,id);
             }
+            if(spreadDots!=null){
+                int starting;
+                if(session.Started && indices.TryGetValue(session.Disease.nexus,out starting))spreadDots.Seed(starting);
+                session.SpreadArrival+=(country,vehicleType,infected,position)=>{
+                    int id;
+                    if(!indices.TryGetValue(country,out id))return;
+                    Vector2? anchor=null;
+                    if(infected && (vehicleType==Vehicle.EVehicleType.Airplane || vehicleType==Vehicle.EVehicleType.Boat))
+                        anchor=session.Routes?.Hub(id,vehicleType==Vehicle.EVehicleType.Boat);
+                    else if(!infected && position.HasValue)
+                        anchor=session.Routes?.ProjectPoint(position.Value,spreadDots.Projection);
+                    spreadDots.Seed(id,anchor);
+                };
+            }
             session.NecroaDisplay+=(amount,key)=>{
                 int id=Array.IndexOf(keys,key)+1;
                 if(id<=0)return;
@@ -290,6 +304,7 @@ sealed partial class CampaignView : IDisposable {
             } else if(hover!=0) {
                 selected=hover;
                 if(!session.Started && session.ChooseCountry(countries[hover].id)) {
+                    spreadDots?.Seed(hover);
                     if(!HasActions() && !IsCure)selected=0;
                     Platform.PlaySound(GameSound.Start);
                     notice="Campaign began in "+names[hover];

@@ -29,16 +29,24 @@ static void load_spread_dots(void){
 struct germ_vertex { float x,y,u,v; unsigned char rgba[4]; };
 static struct germ_vertex germ_vertices[4*CC_SPREAD_DOT_LIMIT];
 
-static void draw_spread_dots(const int16_t *markers,int count,const uint32_t *palette){
-    if(!germ_sheet || !palette || !markers || count<=0)return;
+static void draw_spread_dots(const int16_t *markers,int count,const uint32_t *colors){
+    if(!germ_sheet || !colors || !markers || count<=0)return;
     unsigned n=0;
     for(int i=0;i<count && n<CC_SPREAD_DOT_LIMIT;i++){
         unsigned code=(unsigned)(uint16_t)markers[3*i+2];
         if((code&0xfe00u)!=0x4000u)continue;
-        int x=markers[3*i],y=markers[3*i+1];
-        if((unsigned)x>=920 || (unsigned)y>=365)continue;
+        unsigned px=(uint16_t)markers[3*i],py=(uint16_t)markers[3*i+1];
+        float x=(px&8191u)/8.f,y=(py&4095u)/8.f;
+        unsigned country=(px>>13)|((py>>12)<<3);
+        if(x>=920 || y>=365 || country>=112)continue;
         unsigned tint=code&15u, tile=(code>>8)&1u;
-        uint32_t rgba=palette[tint];
+        uint32_t rgba=colors[240+tint];
+        if(country){
+            uint32_t light=colors[128+country], mixed=0;
+            for(unsigned shift=0;shift<32;shift+=8)
+                mixed|=((((rgba>>shift)&255)*((light>>shift)&255)+127)/255)<<shift;
+            rgba=mixed;
+        }
         if(!(rgba>>24))continue;
         float size=tint==15?.11f:germ_min+(germ_max-germ_min)*((code>>4)&15u)/15.f;
         float r=.5f*germ_scale*size;
