@@ -9,6 +9,10 @@ sealed partial class Menu {
     EAchievement[] allAwards;
     static readonly int[] OptionsOrder={3,0,1,2,4};
     bool BlueOptions {get{return pausedMenu && mode==IGame.GameType.Cure;}}
+    // Explicit, reversible experiment. Paused gameplay can have a changing
+    // world backdrop; leave its original presentation path untouched.
+    readonly bool dirtyOnlyOptions=Environment.GetEnvironmentVariable("CC_NGUI_DIRTY_ONLY")=="1";
+    bool DirtyOnlyOptions {get{return dirtyOnlyOptions && !pausedMenu;}}
     int VolumeLevel(int n){return n==0?master:n==1?music:effects;}
     void ApplyVolume(){hud.SetVolumes(master,music,effects);}
     void SetAwardFilter(int value){
@@ -37,8 +41,9 @@ sealed partial class Menu {
             if(hit>=0 && level<0){settingsTab=hit;Open(Page.Settings);return true;}
             if(hit>=0 && tab==0){
                 if(page==Page.Options){settingsTab=0;Open(Page.Settings);}
+                bool focusChanged=row!=hit;
                 row=hit;
-                ChangeSetting(0,level);
+                ChangeSetting(0,level,focusChanged);
             }else if(tab!=0&&x>=515&&x<761&&y>=165&&y<218){
                 if(page==Page.Options){settingsTab=tab;Open(Page.Settings);}
                 ChangeSetting(1);
@@ -49,7 +54,11 @@ sealed partial class Menu {
         int dy=Press(A.menu_down)?1:Press(A.menu_up)?-1:0;
         if(page==Page.Settings && dx!=0)ChangeSetting(dx);
         else if(page==Page.Options && (dx!=0||dy!=0)){row=OptionsOrder[(Array.IndexOf(OptionsOrder,row)+5+(dx!=0?dx:dy))%5];dirty=true;}
-        else if(dx!=0||dy!=0){row=(row+cachedRows.Length+(dy!=0?dy:dx))%cachedRows.Length;dirty=true;}
+        else if(dx!=0||dy!=0){
+            int next=(row+cachedRows.Length+(dy!=0?dy:dx))%cachedRows.Length;
+            if(!DirtyOnlyOptions || row!=next)dirty=true;
+            row=next;
+        }
         return !Press(A.menu_select)||Activate();
     }
     void DrawAwards(){

@@ -348,13 +348,18 @@ sealed partial class Menu : IDisposable {
             notice="Could not start this campaign. "+e.Message;dirty=true;
         }
     }
-    void ChangeSetting(int dir,int level=-1){
+    void ChangeSetting(int dir,int level=-1,bool focusChanged=false){
+        bool visualChanged=true;
         if(settingsTab==0){
-            int next=level<0?Math.Max(0,Math.Min(100,VolumeLevel(row)+10*dir)):level;
+            int previous=VolumeLevel(row);
+            int next=level<0?Math.Max(0,Math.Min(100,previous+10*dir)):level;
+            visualChanged=previous!=next;
             if(row==0)master=next;else if(row==1)music=next;else effects=next;
             ApplyVolume();File.WriteAllText(Path.Combine(root,row==0?"master.cfg":row==1?"music.cfg":"effects.cfg"),VolumeLevel(row).ToString());
         }else if(settingsTab==1){clouds=!clouds;Flag("clouds-off",!clouds);}else if(settingsTab==2){fast=!fast;Flag("fast-cursor",fast);}else if(settingsTab==3){autoPause=!autoPause;Flag("auto-pause",autoPause);}else{large=!large;Flag("large-text",large);}
-        cachedRows=Rows();dirty=true;
+        // Preserve the existing volume/config side effects, but do not
+        // rebuild a front-end window when its value and focus are identical.
+        if(!DirtyOnlyOptions || visualChanged || focusChanged){cachedRows=Rows();dirty=true;}
     }
     bool Activate(){
         Platform.Status("Menu activate page="+page+" row="+row+" mode="+mode);

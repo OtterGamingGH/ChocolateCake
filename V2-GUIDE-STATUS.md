@@ -73,7 +73,7 @@ one entry; results from the asset/codec follow-up are called out explicitly.
 | Row | Work item | Status / implementation evidence and missing gate |
 |---|---|---|
 | 4 | Profile | **Partial.** [Native counters](vita/profile.c) cover frame phases, geometry uploads, render draws, and NGUI cache checks/residency. [Linux paired route](tests/ngui_texture_cache/) measured 98% fewer Settings texture-upload bytes with unchanged captures. Per-panel console timings remain open. |
-| 5 | Dirty propagation | **Partial.** [Original renderer](runtime/NguiMenu.cs) and [lifecycle test](tests/ui_lifecycle.sh); no exhaustive dependency-based per-widget invalidation. |
+| 5 | Dirty propagation | **Partial.** [Original renderer](runtime/NguiMenu.cs) and [lifecycle test](tests/ui_lifecycle.sh); [Opt-in Settings gating](tests/NGUI-DIRTY.md) is verified in Linux AOT for no-op inputs, but does not implement exhaustive per-widget invalidation. |
 | 6 | Persistent geometry | **Partial.** [Bounded retained exact repeated batches](vita/ngui_geometry.inc) and [pixel differential](tests/ngui_geometry.c); no fine-grained dirty ranges for all widgets/assets. |
 | 7 | Batching | **Partial.** [Draw path](runtime/NguiMenu.cs) preserves order; no general cross-widget reorder-free batch reduction measured on physical Vita. |
 | 8 | Fonts | **Partial.** [Original/runtime font bridge](runtime/RuntimeFont.cs), [native font](vita/font.c); no complete all-localization glyph-atlas/text mesh invalidation verification. |
