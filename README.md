@@ -27,8 +27,9 @@ New to the project? Read these in order:
 1. [Beginner developer guide](DEVELOPER-GUIDE.md) — what the project does and where the code lives.
 2. [Version and engine baselines](BASELINES.md) — the PC game, Unity versions and the Vita-specific approach.
 3. [Build and contributor guide](AGENTS.md) — required tools, environment variables and build commands.
-4. [Debugging guide](DEBUGGING.md) — searchable tags, log levels and how to report a problem.
-5. [Physical Vita test checklist](HARDWARE.md) — checks that an emulator cannot replace.
+4. [Code quality standards](CODE-QUALITY.md) — formatting, spacing, comments, logging colors and rules for human and AI contributors.
+5. [Debugging guide](DEBUGGING.md) — searchable tags, log levels and how to report a problem.
+6. [Physical Vita test checklist](HARDWARE.md) — checks that an emulator cannot replace.
 
 ## What ChocolateCake does
 
