@@ -106,5 +106,9 @@ attribute. That intermediate Linux build still stopped on a missing
 `XmlArrayAttribute` constructor body. The next stage also roots the seven
 declared attribute constructors and the setters used in their named
 arguments; emitted factories now call the retained constructors directly.
-No data or game rule is patched around the serializer. A linked campaign
-retest is still required.
+That link passed Settings but found a later failure: the serializer tried
+to read public `NotSerialized` reflection handles in the event model. The
+private AOT input now marks those four existing exclusions explicitly with
+`XmlIgnore`. The Mono input, authored XML, and game rules are unchanged.
+`tests/dn2cpp_xml_stage.sh` checks the scoped rewrite without game assets.
+The next linked campaign retest is still required.

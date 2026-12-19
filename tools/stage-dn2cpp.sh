@@ -19,7 +19,8 @@ fi
 bash "$here/dn2cpp-host-csc.sh" "$scratch/AotPreserve.dll" -r:"$CECIL" "$here/AotPreserve.cs"
 cp -- "$CECIL" "$scratch/Mono.Cecil.dll"
 dotnet "$scratch/AotPreserve.dll" "$scratch/Managed/Assembly-CSharp.dll" \
-    "$scratch/aot-preserve.txt" "$scratch/XmlMetadata.cs"
+    "$scratch/aot-preserve.txt" "$scratch/XmlMetadata.cs" "$scratch/Assembly-CSharp.aot.dll"
+mv -- "$scratch/Assembly-CSharp.aot.dll" "$scratch/Managed/Assembly-CSharp.dll"
 bash "$here/dn2cpp-host-csc.sh" "$scratch/ChocolateCake.AotXmlMetadata.dll" -target:library "$scratch/XmlMetadata.cs"
 mv -- "$scratch/ChocolateCake.AotXmlMetadata.dll" "$scratch/Managed/"
 mkdir -- "$dest"

@@ -21,13 +21,25 @@ static class AotPreserve {
         foreach(var x in a.Fields)
             if(x.Argument.Value is TypeReference) visit((TypeReference)x.Argument.Value);
     }
+    static DefaultAssemblyResolver ResolveFrom(string assemblyPath) {
+        var resolver=new DefaultAssemblyResolver();
+        resolver.AddSearchDirectory(Path.GetDirectoryName(Path.GetFullPath(assemblyPath)));
+        string pcData=Environment.GetEnvironmentVariable("PC_DATA");
+        if(!String.IsNullOrEmpty(pcData))resolver.AddSearchDirectory(Path.Combine(pcData,"Managed"));
+        return resolver;
+    }
     static void Main(string[] args) {
-        if(args.Length!=3)throw new ArgumentException("Expected bound Assembly-CSharp.dll and fresh preserve-list and attribute-anchor paths");
-        using(var mod=ModuleDefinition.ReadModule(args[0])) {
+        if(args.Length!=4)throw new ArgumentException("Expected bound Assembly-CSharp.dll and fresh preserve-list, attribute-anchor and assembly paths");
+        using(var resolver=ResolveFrom(args[0]))
+        using(var mod=ModuleDefinition.ReadModule(args[0],new ReaderParameters { AssemblyResolver=resolver })) {
             if(mod.Assembly.Name.Name!="Assembly-CSharp")throw new InvalidDataException("Expected the bound game assembly");
             var roots=new SortedSet<string>(StringComparer.Ordinal);
             var visited=new HashSet<string>(StringComparer.Ordinal);
             var xmlAttributes=new SortedSet<string>(StringComparer.Ordinal);
+            int explicitXmlIgnores=0;
+            var ignoreCtor=mod.GetType("ParameterCondition").Fields
+                .SelectMany(f=>f.CustomAttributes)
+                .First(a=>a.AttributeType.FullName=="System.Xml.Serialization.XmlIgnoreAttribute").Constructor;
             Action<TypeReference> visit=null;
             Action<CustomAttribute> readAttribute=a=>{
                 var name=a.AttributeType.FullName;
@@ -63,6 +75,14 @@ static class AotPreserve {
                 foreach(var c in type.Methods.Where(m=>m.IsConstructor&&!m.IsStatic&&m.IsPublic&&m.Parameters.Count==0))
                     Add(roots,type,c);
                 foreach(var f in type.Fields.Where(f=>f.IsPublic&&!f.IsStatic)){
+                    // Mono and desktop CoreLib exclude NotSerialized fields
+                    // here. dn2cpp's FieldInfo preserves the flag but its
+                    // serializer reflection bridge doesn't exclude it. Spell
+                    // out the same exclusion in the private AOT copy only.
+                    if(f.IsNotSerialized&&!Ignore(f)){
+                        f.CustomAttributes.Add(new CustomAttribute(ignoreCtor));
+                        explicitXmlIgnores++;
+                    }
                     foreach(var a in f.CustomAttributes)readAttribute(a);
                     if(!Ignore(f))visit(f.FieldType);
                 }
@@ -104,7 +124,9 @@ static class AotPreserve {
             }
             using(var output=new StreamWriter(new FileStream(args[1],FileMode.CreateNew,FileAccess.Write)))
                 foreach(string line in roots)output.WriteLine(line);
-            Console.WriteLine("AOT reflection roots: "+roots.Count+"; XML attribute types: "+xmlAttributes.Count);
+            using(var output=new FileStream(args[3],FileMode.CreateNew,FileAccess.Write))mod.Write(output);
+            Console.WriteLine("AOT reflection roots: "+roots.Count+"; XML attribute types: "+xmlAttributes.Count+
+                "; explicit NotSerialized exclusions: "+explicitXmlIgnores);
         }
     }
 }
