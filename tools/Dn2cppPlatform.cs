@@ -5,7 +5,7 @@ using Mono.Cecil;
 using Mono.Cecil.Cil;
 
 // Prepare a private dn2cpp-only staged game assembly. Leave the Mono release,
-// Windows input implementation, save loaders and all System.* methods intact.
+// shipped Windows input code, save loaders and all System.* methods intact.
 static class Dn2cppPlatform {
     static MethodDefinition Find(ModuleDefinition module, string owner, string name, bool isStatic, params string[] parameters) {
         var type = module.GetType(owner);
@@ -51,6 +51,62 @@ static class Dn2cppPlatform {
         Disable(editor);
     }
 
+    static void OmitUnsupportedSteamWarningSink(ModuleDefinition module) {
+        const string callback = "Steamworks.SteamAPIWarningMessageHook_t";
+        var enable = Find(module, "SteamManager", "OnEnable", false);
+        var debug = Find(module, "SteamManager", "SteamAPIDebugTextHook", true,
+                         "System.Int32", "System.Text.StringBuilder");
+        var sink = enable.Body.Instructions.Where(i =>
+            i.OpCode == OpCodes.Call && i.Operand is MethodReference &&
+            ((MethodReference)i.Operand).FullName ==
+                "System.Void Steamworks.SteamClient::SetWarningMessageHook(" + callback + ")"
+        ).Single();
+        var field = sink.Previous == null ? null : sink.Previous.Operand as FieldReference;
+        if (field == null || sink.Previous.OpCode != OpCodes.Ldfld ||
+            field.DeclaringType.FullName != "SteamManager" ||
+            field.FieldType.FullName != callback || field.Name != "m_SteamAPIWarningMessageHook" ||
+            !References(enable, "SteamManager", debug.Name) ||
+            !debug.Body.Instructions.Select(i => i.OpCode.Code).SequenceEqual(
+                new[]{Code.Ldarg_1, Code.Call, Code.Ret}) ||
+            !References(debug, "UnityEngine.Debug", "LogWarning"))
+            throw new InvalidDataException("Unexpected optional Steam diagnostic callback");
+        // Preserve the existing initialization and branch flow. Only consume
+        // the optional warning callback rather than registering it with a
+        // reverse-marshalling ABI the AOT runtime doesn't support.
+        sink.OpCode = OpCodes.Pop;
+        sink.Operand = null;
+    }
+
+    static void OmitWindowsCursorWarps(ModuleDefinition module, string name, int warps) {
+        var method = Find(module, "CSteamControllerManager", name, false);
+        var calls = method.Body.Instructions.Where(i => i.Operand is MethodReference &&
+            ((MethodReference)i.Operand).DeclaringType.FullName == "ProMouse").ToArray();
+        const string instance = "ProMouse ProMouse::get_Instance()";
+        const string busy = "System.Boolean ProMouse::get_MouseBusy()";
+        const string move = "System.Void ProMouse::SetCursorPosition(System.Int32,System.Int32)";
+        if (calls.Length != 2 + warps ||
+            calls.Count(i => i.OpCode == OpCodes.Call && ((MethodReference)i.Operand).FullName == instance) != 1 ||
+            calls.Count(i => i.OpCode == OpCodes.Callvirt && ((MethodReference)i.Operand).FullName == busy) != 1 ||
+            calls.Count(i => i.OpCode == OpCodes.Callvirt && ((MethodReference)i.Operand).FullName == move) != warps)
+            throw new InvalidDataException("Unexpected Windows cursor warp boundary in " + name);
+
+        // ChocolateCake uses its own controller input and cursor. There is no
+        // Windows host cursor to warp; preserve all Unity input reads,
+        // navigation/smoothing calculations and field writes in these methods.
+        var il = method.Body.GetILProcessor();
+        foreach (var call in calls) {
+            var target = ((MethodReference)call.Operand).FullName;
+            call.OpCode = target == instance ? OpCodes.Ldnull : OpCodes.Pop;
+            call.Operand = null;
+            if (target == busy) il.InsertAfter(call, Instruction.Create(OpCodes.Ldc_I4_0));
+            if (target == move) {
+                var drop = Instruction.Create(OpCodes.Pop);
+                il.InsertAfter(call, drop);
+                il.InsertAfter(drop, Instruction.Create(OpCodes.Pop));
+            }
+        }
+    }
+
     static void Adapt(ModuleDefinition module, string output) {
         if (module.Assembly.Name.Name != "Assembly-CSharp")
             throw new InvalidDataException("Not the game's staged main assembly");
@@ -88,7 +144,10 @@ static class Dn2cppPlatform {
         // ChocolateCake's own controller/touch/mouse input are unchanged.
         Disable(start);
         Disable(gui);
+        OmitUnsupportedSteamWarningSink(module);
+        OmitWindowsCursorWarps(module, "ResetMousePosition", 1);
+        OmitWindowsCursorWarps(module, "UpdateControllerCursor", 2);
         module.Write(output);
-        Console.WriteLine("dn2cpp stage: skipped unshipped Sentry tag calls, hidden desktop editor launcher, and ProMouse demo callbacks; local crash metadata preserved.");
+        Console.WriteLine("dn2cpp stage: skipped unshipped Sentry tag calls, hidden desktop editor launcher, and ProMouse demo callbacks; local crash metadata preserved. Optional Steam warning hook and Windows OS cursor warps omitted.");
     }
 }

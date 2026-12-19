@@ -1,0 +1,186 @@
+--- a/src/Dn2Cpp.Transpiler/CppTypes.cs
++++ b/src/Dn2Cpp.Transpiler/CppTypes.cs
+@@ -231,8 +231,11 @@
+         if (marshalAs is { } u)
+             return MarshalAsNativeType(t, isReturn, u);
+
+         return t.IsString ? "void*"
++        // SafeHandle crosses by value as the native handle. The emitter acquires
++        // a real managed lease; neither object layout nor ownership is transferred.
++        : !isReturn && IsPInvokeSafeHandle(t) ? "void*"
+         // A string[] -> char** / char16_t**: an array of pointers, each to a
+         // NUL-terminated UTF-8 (default/Ansi) or UTF-16 (CharSet.Unicode) buffer; a null
+         // element marshals as a null pointer. Parameter position only (a string-array
+         // return is not a marshallable shape). The per-element encode is woven at the
+@@ -349,8 +352,18 @@
+             return BoolMarshalCType(u) is { } nativeBool ? nativeBool + "*" : null;
+         return null;
+     }
+
++    public static bool IsPInvokeSafeHandle(TypeDesc t)
++    {
++        if (t.Kind != TypeKind.Class || t.Class is null || t.Class.IsValueType) return false;
++        for (ClassInfo? cls = t.Class; cls is not null; cls = cls.BaseClass)
++            if (cls.FullName == "System.Runtime.InteropServices.SafeHandle"
++                && cls.Module.AssemblyName is "System.Private.CoreLib" or "mscorlib")
++                return true;
++        return false;
++    }
++
+     public static bool IsPInvokeByRefBool(TypeDesc t) =>
+         t.Kind == TypeKind.ByRef &&
+         t.Element is { Kind: TypeKind.Primitive, Primitive: PrimitiveTypeCode.Boolean };
+
+--- a/src/Dn2Cpp.Transpiler/MethodCompiler.Newobj.cs
++++ b/src/Dn2Cpp.Transpiler/MethodCompiler.Newobj.cs
+@@ -199,14 +199,27 @@
+         // native local, managed pointer, IN snapshot) so the native struct is marshalled
+         // back into the managed location after the call — string fields decoded with the
+         // free-only-if-replaced discipline (via the snapshot), blittable fields copied.
+         var structMarshalWritebacks = new List<(string name, string nloc, string mptr, string insnap)>();
++        var safeLeases = new List<(string obj, string added, string native)>();
+         var args = new string[pts.Length];
+         for (int i = pts.Length - 1; i >= 0; i--)
+         {
+             var e = Pop();
+             var ma = Ma(i);
+-            if (pts[i].Kind == TypeKind.Class && pts[i].Class!.IsDelegate
++            if (CppTypes.IsPInvokeSafeHandle(pts[i]))
++            {
++                if (PInvokeParamInOut(callee, i).hasOut)
++                    throw new NotSupportedException(Where($"parameter {i} by-value SafeHandle cannot marshal a native replacement"));
++                string obj = NewTemp("Dn2CppObject*");
++                string added = NewTemp("uint8_t");
++                string native = NewTemp("void*");
++                Emit($"{obj} = {Cast(e, "Dn2CppObject*")};");
++                Emit($"{added} = 0;");
++                args[i] = native;
++                safeLeases.Add((obj, added, native));
++            }
++            else if (pts[i].Kind == TypeKind.Class && pts[i].Class!.IsDelegate
+                 && CppTypes.IsBlittableCallbackDelegate(pts[i]))
+             {
+                 // A managed delegate -> a native C function pointer, routed through the
+                 // persistent, GC-rooted per-delegate-type thunk pool — the SAME machinery
+@@ -460,8 +473,63 @@
+                 // since.NET requires a matching width and a mismatch is illegal.)
+                 args[i] = Cast(e, CppTypes.NativeAbiType(pts[i])!);
+         }
+
++        MethodInfo? leaseAdd = null, leaseGet = null, leaseRelease = null;
++        if (safeLeases.Count != 0)
++        {
++            // The input buffers of existing copy marshallers are GC memory and
++            // are prepared before any lease. Do not mix this first implementation
++            // with native-owned output buffer conversion or ownership-bearing
++            // writebacks, which need a joint exception-safe cleanup protocol.
++            if (ret.IsString || sbWritebacks.Count != 0 || byrefStrWritebacks.Count != 0
++                || charArrWritebacks.Count != 0 || strArrWritebacks.Count != 0
++                || structMarshalWritebacks.Count != 0)
++                throw new NotSupportedException(Where("by-value SafeHandle with native-owned/copy-marshalled outputs is unsupported"));
++            const string type = "System.Runtime.InteropServices.SafeHandle";
++            leaseAdd = Comp.ReachManagedMethod(type, "DangerousAddRef", static ps =>
++                ps.Length == 1 && CppTypes.IsPInvokeByRefBool(ps[0]));
++            leaseGet = Comp.ReachManagedMethod(type, "DangerousGetHandle", static ps => ps.Length == 0);
++            leaseRelease = Comp.ReachManagedMethod(type, "DangerousRelease", static ps => ps.Length == 0);
++            if (leaseAdd is null || leaseGet is null || leaseRelease is null)
++                throw new NotSupportedException(Where("requires reachable CoreLib SafeHandle lifetime methods"));
++            Comp.NoteIntrinsicInterfaces("Microsoft.Win32.SafeHandles.SafeWaitHandle");
++
++            // Stack operands were popped right-to-left. Acquire in signature
++            // order, with a nested protected scope per handle. A throw during
++            // any later acquisition or call still releases earlier leases.
++            safeLeases.Reverse();
++            foreach (var (obj, added, native) in safeLeases)
++            {
++                string managed = $"({leaseAdd.DeclaringClass.CppStructName}*){obj}";
++                Emit("try {");
++                Emit($"if ({obj} == nullptr) dn2cpp_throw_argument_null_param(\"pHandle\");");
++                Emit($"if (dn2cpp_isinst({obj}, &dn2cpp_safewaithandle_type) != nullptr) {{");
++                Emit($"    {added} = (uint8_t)dn2cpp_safewaithandle_addref({obj});");
++                Emit($"    {native} = (void*)(intptr_t)dn2cpp_safewaithandle_get({obj});");
++                Emit("} else {");
++                Emit($"    {DirectCall(leaseAdd, new List<string> { managed, "&" + added })};");
++                Emit($"    {native} = (void*)(intptr_t){DirectCall(leaseGet, new List<string> { managed })};");
++                Emit("}");
++            }
++        }
++
++        void EndSafeLeases()
++        {
++            for (int i = safeLeases.Count - 1; i >= 0; --i)
++            {
++                var (obj, added, _) = safeLeases[i];
++                string managed = $"({leaseRelease!.DeclaringClass.CppStructName}*){obj}";
++                string release = $"if ({added}) {{ if (dn2cpp_isinst({obj}, &dn2cpp_safewaithandle_type) != nullptr) "
++                    + $"dn2cpp_safewaithandle_release({obj}); else {DirectCall(leaseRelease, new List<string> { managed })}; }}";
++                Emit("} catch (...) {");
++                Emit(release);
++                Emit("throw;");
++                Emit("}");
++                Emit(release);
++            }
++        }
++
+         string call;
+         if (direct)
+         {
+             call = $"{pinv.CppAlias(callee.Signature)}({string.Join(", ", args)})";
+@@ -501,8 +569,24 @@
+         // it, into the per-thread slot Marshal.GetLastWin32Error reads. The capture
+         // call's first statement reads the value, so nothing it does can perturb it.
+         bool setLastError = (pinv.ImportAttributes
+             & System.Reflection.MethodImportAttributes.SetLastError) != 0;
++        string? leaseLastError = setLastError && safeLeases.Count != 0 ? NewTemp("int32_t") : null;
++        void CapturePInvokeLastError()
++        {
++            if (!setLastError) return;
++            Emit("dn2cpp_pinvoke_capture_last_error();");
++            if (leaseLastError is not null)
++                Emit($"{leaseLastError} = dn2cpp_marshal_get_last_error();");
++        }
++        void RestoreLeaseLastError()
++        {
++            // Release can execute arbitrary managed ReleaseHandle code. Keep
++            // the just-captured native error even if that cleanup made imports.
++            if (leaseLastError is not null)
++                Emit($"dn2cpp_pinvoke_set_last_error({leaseLastError});");
++        }
++
+
+         // Post-call write-backs run right after the native call (and after the last-error
+         // capture, since they allocate/free and would perturb errno/GetLastError): each
+         // StringBuilder buffer is read back into its builder, and each byref/[Out]
+@@ -530,25 +614,27 @@
+         }
+
+         if (setLastError || sbWritebacks.Count > 0 || byrefStrWritebacks.Count > 0 || byrefBoolWritebacks.Count > 0
+             || charArrWritebacks.Count > 0 || strArrWritebacks.Count > 0
+-            || structMarshalWritebacks.Count > 0)
++            || structMarshalWritebacks.Count > 0 || safeLeases.Count != 0)
+         {
+             if (ret.IsVoid)
+             {
+                 Emit(call + ";");
+-                if (setLastError)
+-                    Emit("dn2cpp_pinvoke_capture_last_error();");
++                CapturePInvokeLastError();
+                 EmitPostCallWritebacks();
++                EndSafeLeases();
++                RestoreLeaseLastError();
+                 return;
+             }
+             // Spill the raw native result so the last-error capture is the very next
+             // statement, then run the write-backs, then post-process the captured temp below.
+             string raw = NewTemp(CppTypes.PInvokeNativeType(ret, isReturn: true, charUnicode, retMa)!);
+             Emit($"{raw} = {call};");
+-            if (setLastError)
+-                Emit("dn2cpp_pinvoke_capture_last_error();");
++            CapturePInvokeLastError();
+             EmitPostCallWritebacks();
++            EndSafeLeases();
++            RestoreLeaseLastError();
+             call = raw;
+         }
+
+         // A string return: the native call yields a NUL-terminated buffer (declared

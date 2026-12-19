@@ -1,0 +1,103 @@
+--- a/src/Dn2Cpp.Transpiler/CppTypes.cs
++++ b/src/Dn2Cpp.Transpiler/CppTypes.cs
+@@ -473,7 +473,7 @@
+     /// marshalable (so the struct as a whole is a carve-out): a <c>string</c> -> a
+     /// NUL-terminated buffer pointer (<c>void*</c>, the UTF-8 vs UTF-16 choice made by the
+     /// struct's CharSet at emit time); a <c>bool</c> -> the 4-byte Win32 BOOL
+-    /// (<c>int32_t</c>); a blittable scalar/enum/<c>IntPtr</c>/pointer -> its precise
++    /// (<c>int32_t</c>), or its <c>I1</c>/<c>U1</c> byte width; a blittable scalar/enum/<c>IntPtr</c>/pointer -> its precise
+     /// native width (<see cref="NativeAbiType"/>); a nested blittable value struct ->
+     /// that struct copied as-is (<c>t_&lt;Nested&gt;</c> — under the real-storage-width
+     /// field-layout policy a value type's
+@@ -483,12 +483,16 @@
+     /// type (it lays out as <c>&lt;elem&gt;[N]</c>) — it is handled separately via
+     /// <see cref="IsByValArrayField"/> / <see cref="ByValArrayElemNative"/>, so this returns
+     /// null for it and the field loop branches on the ByValArray case.</summary>
+-    public static string? PInvokeStructFieldNativeType(TypeDesc ft) =>
+-        ft.IsString ? "void*"
+-        : ft.Kind == TypeKind.Primitive && ft.Primitive == PrimitiveTypeCode.Boolean ? "int32_t"
+-        : NativeAbiType(ft) is { } n ? n
+-        : IsBlittableStruct(ft) ? ft.Class!.CppStructName
+-        : null;
++    public static string? PInvokeStructFieldNativeType(FieldInfo f)
++    {
++        var ft = f.Type;
++        return ft.IsString ? "void*"
++            : ft.Kind == TypeKind.Primitive && ft.Primitive == PrimitiveTypeCode.Boolean
++                ? f.MarshalAs == default ? "int32_t" : BoolMarshalCType(f.MarshalAs)
++            : NativeAbiType(ft) is { } n ? n
++            : IsBlittableStruct(ft) ? ft.Class!.CppStructName
++            : null;
++    }
+
+     /// <summary>True when a struct field is a <c>[MarshalAs(UnmanagedType.ByValArray,
+     /// SizeConst = N)]</c> inline fixed-length array over a blittable scalar/enum element
+@@ -549,7 +553,14 @@
+             if (f.IsStatic || f.IsLiteral)
+                 continue;
+             anyField = true;
+-            if (PInvokeStructFieldNativeType(f.Type) is null && !IsByValArrayField(f))
++            // The native mirror below is sequential and does not model an
++            // explicit total size. Never broaden acceptance of narrow Boolean
++            // descriptors to shapes whose offsets the emitter cannot honor.
++            if ((cls.IsAutoLayout || cls.IsExplicitLayout || cls.LayoutSize != 0)
++                && f.Type.Kind == TypeKind.Primitive && f.Type.Primitive == PrimitiveTypeCode.Boolean
++                && BoolMarshalCType(f.MarshalAs) is "int8_t" or "uint8_t")
++                return false;
++            if (PInvokeStructFieldNativeType(f) is null && !IsByValArrayField(f))
+                 return false;
+             if (!StructFieldDescriptorSupported(f))
+                 return false;
+@@ -560,10 +571,9 @@
+     /// <summary>Whether a struct field's <c>[MarshalAs]</c> descriptor is one the P/Invoke
+     /// struct marshaller (<c>CppEmitter.EmitPInvokeMarshalStructs</c>) actually implements —
+     /// the field-descriptor half of <see cref="IsMarshalableNonBlittableStruct"/>. The
+-    /// emitter reads exactly one descriptor kind (<c>ByValArray</c>, via
+-    /// <see cref="IsByValArrayField"/>) and lays every other field out from its TYPE alone,
+-    /// so a descriptor is acceptable only when it is that implemented form or an exact
+-    /// no-op — one naming the form the untouched lowering already emits: <c>Bool</c> on a
++    /// emitter reads <c>ByValArray</c> (via <see cref="IsByValArrayField"/>) and the
++    /// supported Boolean widths (via <see cref="BoolMarshalCType"/>); any other
++    /// descriptor is acceptable only when it is an exact no-op — one naming the form the untouched lowering already emits: <c>Bool</c> on a
+     /// <c>bool</c> (the 4-byte default), <c>Struct</c> on a field whose marshalled form is an
+     /// inline struct, <c>FunctionPtr</c> on a function-pointer field, or a width-naming
+     /// descriptor equal to the field's natural native width (<c>[MarshalAs(U4)] uint</c>).
+@@ -572,8 +582,7 @@
+     /// model asks too, because a disagreement between the two is silent: one would size a
+     /// struct .NET refuses to load. Everything
+     /// else — <c>ByValTStr</c> (an inline character buffer the emitter would pass as a
+-    /// pointer), <c>I1</c>/<c>U1</c> on a bool (a 1-byte width the emitter would pass as 4),
+-    /// a string encoding override against the struct CharSet, a ByValArray of non-blittable
++    /// pointer), a string encoding override against the struct CharSet, a ByValArray of non-blittable
+     /// elements — takes the struct out of the marshalable set so the P/Invoke lowering
+     /// refuses loudly, naming the field (<see cref="StructFieldDescriptorReject"/>), instead
+     /// of emitting a layout the descriptor contradicts.
+@@ -600,7 +609,7 @@
+             return IsByValArrayField(f);
+         var t = f.Type;
+         if (t.Kind == TypeKind.Primitive && t.Primitive == PrimitiveTypeCode.Boolean)
+-            return u == System.Runtime.InteropServices.UnmanagedType.Bool;
++            return BoolMarshalCType(u) is not null;
+         // The KIND question is one row, shared with the marshalled-layout model: a descriptor
+         // this declines is one real .NET refuses, so no emitted layout may honour it.
+         if (!Compilation.MarshalDescriptorKindAllows(t, u))
+--- a/src/Dn2Cpp.Transpiler/CppEmitter.cs
++++ b/src/Dn2Cpp.Transpiler/CppEmitter.cs
+@@ -8381,7 +8381,7 @@
+             foreach (var f in fields)
+                 o.Header.AppendLine(CppTypes.IsByValArrayField(f)
+                     ? $"    {CppTypes.ByValArrayElemNative(f)} {f.CppName}[{f.ByValArraySize}];"
+-                    : $"    {CppTypes.PInvokeStructFieldNativeType(f.Type)!} {f.CppName};");
++                    : $"    {CppTypes.PInvokeStructFieldNativeType(f)!} {f.CppName};");
+             o.Header.AppendLine("};");
+             if (tnPacked)
+                 o.Header.AppendLine("#pragma pack(pop)");
+@@ -8465,7 +8465,7 @@
+             return $"dst->{fn} = (src->{fn} != 0) ? 1 : 0;";
+         if (CppTypes.IsBlittableStruct(ft))
+             return $"dst->{fn} = src->{fn};";
+-        return $"dst->{fn} = ({CppTypes.PInvokeStructFieldNativeType(ft)!})(src->{fn});";
++        return $"dst->{fn} = ({CppTypes.PInvokeStructFieldNativeType(f)!})(src->{fn});";
+     }
+
+     /// <summary>The marshal-out statement for one struct field (native src -> managed dst).</summary>

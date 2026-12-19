@@ -84,3 +84,35 @@ emitted call sites and C functions as a VPK. Title `CCAO00002` wrote
 `CC_AOT_BOOLREF_PASS` on Vita3K 4696. A separate [synthetic managed startup
 fixture](tests/dn2cpp_vita_fixture/README.md) also reached exit 0 on Vita3K.
 Neither fixture loads game data or verifies ChocolateCake gameplay.
+
+## Combined zero-gap measurement
+
+With the experimental stage and all four compiler patches applied after
+Radical's upstream patch, the same game input now measures **51,807 successful
+bodies, zero reported compilation gaps**, and 192 reflection warnings. The
+audited gaps fell from 61 to 0: all 56 Steamworks rows and five other rows.
+Apply the ChocolateCake compiler patches in this order:
+
+1. [Native Boolean ref/out](tools/patches/dn2cpp-pinvoke-boolref.patch)
+2. [Explicit Boolean widths in sequential native structs](tools/patches/dn2cpp-pinvoke-boolfield.patch)
+3. [Managed equality for arrays marked ByValArray](tools/patches/dn2cpp-managed-byvalarray-equality.patch)
+4. [SafeHandle lifetime around native calls](tools/patches/dn2cpp-pinvoke-safehandle.patch)
+
+The shared SafeHandle path retains each managed handle through the native call,
+then releases it on success or failure. It does not fake Steam responses or
+provide the native Steamworks service on Vita. The Linux native fixture checks
+duplicate acquisition, disposal in a callback, failure cleanup and last error.
+The [Workshop-layout native fixture](tests/dn2cpp_ugc/README.md) passed on Linux
+and Vita3K for explicit Boolean fields and fixed inline arrays. Managed
+collection equality still uses reference identity for those array fields.
+
+In the experimental stage only, the optional Steam warning sink is not
+registered and Windows-only OS cursor warps are omitted. Steam initialization,
+ownership and auth behavior are not rewritten; the original Windows and Mono
+inputs are untouched. Unity form classification uses a managed encoding loop
+instead of assuming the runtime's string layout, matching the original module
+on 44 test cases. The native Linux collection fixture passed too.
+
+Zero measured gaps do not imply a linked game. Dynamic reflection, native
+imports and the ChocolateCake launcher are separate runtime gates. The release
+continues to use Mono until those paths are verified.

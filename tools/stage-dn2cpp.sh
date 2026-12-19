@@ -12,5 +12,9 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 bash "$here/stage-dn2cpp-platform.sh" "$stage" "$scratch/platform"
 bash "$here/dn2cpp-zip-reference.sh" "$scratch/platform/Managed" "$scratch/Managed"
+if [[ -n ${PC_DATA:-} ]]; then
+    bash "$here/dn2cpp-www-reference.sh" "$PC_DATA/Managed/UnityEngine.UnityWebRequestModule.dll" \
+        "$scratch/Managed/UnityEngine.UnityWebRequestModule.dll"
+fi
 mkdir -- "$dest"
 mv -- "$scratch/Managed" "$dest/"

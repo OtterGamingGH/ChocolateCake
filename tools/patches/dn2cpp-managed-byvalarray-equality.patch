@@ -1,0 +1,17 @@
+--- a/src/Dn2Cpp.Transpiler/Compilation.Reachability.cs
++++ b/src/Dn2Cpp.Transpiler/Compilation.Reachability.cs
+@@ -1589,9 +1589,11 @@
+         {
+             foreach (var f in hash ? StructuralHashFields(c) : StructuralFields(c))
+             {
+-                // ByValArray is inline in the emitted layout, not a managed array
+-                // reference; there is no CLR field identity to compare or hash.
+-                if (f.ByValArraySize >= 0 || (c.IsExplicitLayout && f.ExplicitOffset < 0))
++                // ByValArray only inlines elements in the native P/Invoke companion.
++                // Managed SZArrays still hold an object reference; ValueType.Equals
++                // compares that reference through the normal array Object.Equals path.
++                if ((f.ByValArraySize >= 0 && f.Type.Kind != TypeKind.SZArray)
++                    || (c.IsExplicitLayout && f.ExplicitOffset < 0))
+                     return false;
+                 if (!CanCompareStructuralField(f.Type, hash, visiting))
+                     return false;
