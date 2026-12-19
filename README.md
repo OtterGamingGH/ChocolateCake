@@ -12,15 +12,11 @@ The [input SHA-256 manifest](evidence/input-sha256.txt) identifies the files
 the staging script checks. The build also needs VitaSDK, the matching Vita
 Mono toolchain, and the host dependencies listed in the guide.
 
-Original game data, generated binaries, test captures and logs, and the
-packaged artwork are not included. Before running the full packager, locally
-supply artwork you have permission to use at the paths expected by
-[the LiveArea script](tools/livearea.py) and [the trophy scripts](TROPHIES.md):
-`livearea/icon0.png`, `livearea/pic0.png`, the background and startup images
-under `livearea/livearea/contents/`, and the trophy icon set, banner and
-platinum tile under `trophies/`. Some historical tests expect the original
-artwork or test captures and cannot run from this checkout alone. Staged game
-files, saves, and build outputs should stay outside the source tree.
+The build artwork is included under [LiveArea](livearea/) and
+[trophies](trophies/). The original game data and binaries, generated build
+outputs, and historical test captures and logs are not included. Some
+historical tests expect local captures and cannot run from this checkout alone.
+Keep staged game files, saves, and build outputs outside the source tree.
 
 - [Optimization guides v2 (ZIP)](ChocolateCake_Individual_Guides_v2.zip)
 - [Historical implementation notes](REFERENCE-01.24.md)

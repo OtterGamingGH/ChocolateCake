@@ -1,13 +1,6 @@
 # Keep private build inputs and generated outputs outside this source tree.
 /evidence/*
 !/evidence/input-sha256.txt
-/trophies/supplied/
-/trophies/banner.webp
-/trophies/platinum.webp
-/livearea/icon0.png
-/livearea/pic0.png
-/livearea/livearea/contents/bg0.png
-/livearea/livearea/contents/startup.png
 *.vpk
 *.elf
 *.log
