@@ -36,3 +36,4 @@ esac
 dotnet "$cli" "${args[@]}"
 if [[ $mode == measure ]]; then exec python3 "$here/dn2cpp_status.py" "$dest"; fi
 if test -s "$dest/s0-gaps.tsv";then echo "Unresolved dn2cpp methods, see $dest/s0-gaps.tsv" >&2;exit 3;fi
+python3 "$here/dn2cpp_plague_abi.py" "$dest"

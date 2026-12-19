@@ -16,6 +16,11 @@ foreach(required STAGE CAKE_TOOLCHAIN GENERATED DN2CPP_VITA_CMAKE)
     endif()
 endforeach()
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+file(STRINGS "${GENERATED}/generated.h" cc_plague_payload_layout
+    LIMIT_INPUT 4096 LIMIT_COUNT 1 REGEX "^#define CC_PLAGUE_ARM_PAYLOAD_LAYOUT 1$")
+if(NOT cc_plague_payload_layout)
+    message(FATAL_ERROR "Regenerate ChocolateCake AOT output with tools/dn2cpp.sh for the ARM PlagueExternal data layout")
+endif()
 file(COPY "${STAGE}/vita-compact/menu_index.h" DESTINATION "${CMAKE_CURRENT_BINARY_DIR}")
 execute_process(COMMAND "${Python3_EXECUTABLE}" "${CAKE_SOURCE}/tools/vita_package.py"
     "${STAGE}" "${CMAKE_CURRENT_BINARY_DIR}" RESULT_VARIABLE stage_rc OUTPUT_VARIABLE pack_version
