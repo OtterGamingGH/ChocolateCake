@@ -38,7 +38,7 @@ arm-vita-eabi-gcc -std=gnu11 -O2 -Wall -Wextra -Werror -fno-short-enums \
  -ffunction-sections -fdata-sections -nostartfiles -I"$src" -I"$out/build" -I"$inc" \
  "$here/movie_decode.c" "$here/codec_module.c" \
  -Wl,-q -Wl,-e,module_start -Wl,--undefined=module_stop -Wl,--gc-sections \
- -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=memalign,--wrap=free \
+ -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=memalign,--wrap=free,--wrap=__getreent,--wrap=_malloc_r,--wrap=_calloc_r,--wrap=_realloc_r,--wrap=_memalign_r,--wrap=_free_r \
  -Wl,--start-group "$out/build"/lib*/lib*.a -lm -lz \
  -lSceLibKernel_stub -lSceIofilemgr_stub -lSceSysmem_stub -lSceProcessmgr_stub \
  -lSceKernelThreadMgr_stub -lSceRtc_stub -lSceKernelModulemgr_stub \

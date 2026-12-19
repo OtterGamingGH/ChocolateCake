@@ -151,3 +151,25 @@ The Saudi Arabia replay showed terrain turning red even before the
 infection bubble was clicked, while the actual infection count remained
 low. Land rendering recovered later in that replay. The visual bug,
 startup flicker, and the physical intro remain open.
+
+### 0.1 RC6: opening movie and original spread visuals
+
+The checked normal RC6 package is `ChocolateCake-v0.1-RC6-Presentation.vpk`,
+SHA-256 `fc0eff532edfabfab073ea8c3a28f7deaa3c56be8154d87b679bbb0f1eaa5e2f`.
+It installs over RC5 with the same 937 data and existing saves. The
+decoder is a separate app-local component; the user's game and firmware
+files are not included. See [Opening movie on Vita](OPEN-INTRO.md) for
+source and rebuild instructions.
+
+In stock Vita3K the exact VPK completed the original movie, decoded all
+2,309 frames (2,144 presented), submitted 4,493 stereo PCM blocks, unloaded
+the decoder and reached the original title. The presented title matched
+the control pixel for pixel. With only the open decoder removed, the same
+launcher retained pic0 through warmup with no black frames before the
+title. These results do not establish physical-device playback or audio
+quality.
+
+[Map spread](tests/MAP-SPREAD.md) restores the original germ stamps and
+infected transport trails without changing simulation. It keeps RC5's
+separate country color and terrain flash fixes. The Vita draw budget keeps
+this a sampled version of the original effect, not full Unity parity.
