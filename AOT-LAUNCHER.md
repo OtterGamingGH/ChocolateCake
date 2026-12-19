@@ -78,8 +78,13 @@ validation with a separately installed compiler module. The compiler stays
 out of the package. A separately built input replay reached Classic's original
 country selection, loaded the in-game NGUI HUD, and started Bacteria in
 Algeria. The in-game calendar advanced, the map showed one infected,
-and the replay accepted the original infection bonus input. Vita save/reload
-and physical Vita compatibility are still unverified.
+and the replay accepted the original infection bonus input. With llvmpipe,
+the same fixture opened Evolution, saved and quit on day 9, reloaded day 9,
+and ran through its last scripted input. The restored map reported two
+infected. It did not establish general emulator stability: the host reported
+recoverable errors, and the Save panes rendered white on both the stock and
+optional open NGUI paths rather than dark red as on Linux. Physical Vita
+compatibility and performance are still unverified.
 
 ### Startup measurement
 

@@ -35,3 +35,22 @@ uses original, narrow SPIR-V written for the port's existing quad. Vita3K
 verified cold compilation, persistent warm reuse, and recovery from a
 truncated cache file. The matched package remains guarded by its regular
 fixed-function shader runtime prerequisite.
+
+## Serialized pass and render-state audit
+
+```sh
+python3 tools/cakedx_unity_passes.py /path/to/PlagueIncEvolved_Data > passes-local.json
+```
+
+This separate extraction enumerates passes, depth/cull settings, blend
+factors and color masks, front/back stencil state, material-property
+overrides, and stage/keyword references from Unity's serialized shader
+descriptors. On the four audited files it read 175 shaders, 357 passes,
+and 5,035 stage variant references; all 18,375 recorded keyword indices
+resolved to names in the serialized keyword tables. The local report
+contains metadata, not copies of shader programs.
+
+The variant references retain original player group and blob indices.
+They are **not** yet joined to individual DXBC container hashes or live
+Unity selections. Neither metadata coverage nor the intermediate SPIR-V
+result replaces a verified Vita Cg/GXP lowering or pixel comparison.

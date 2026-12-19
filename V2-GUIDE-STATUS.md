@@ -28,7 +28,7 @@ one entry; results from the asset/codec follow-up are called out explicitly.
 
 | Row | Work item | Status / implementation evidence and missing gate |
 |---|---|---|
-| 4 | DXBC inventory | **Partial.** [Inventory and counts](CAKEDX.md#measured-coverage); no exhaustive mapping of selected Unity passes, runtime variants, and state. |
+| 4 | DXBC inventory | **Partial.** [DXBC counts and serialized pass audit](CAKEDX.md) enumerate 357 passes, render states, and 5,035 variant references. No proof of the exact selected Unity passes or a complete blob-to-DXBC hash mapping. |
 | 5 | DXBC frontend | **Partial.** [Offline SPIR-V conversion](CAKEDX.md) validates inventory conversion and selected bindings; no broad pixel-level DXBC differential. |
 | 6 | Automatic Vita Cg lowering | **Open.** [Open NGUI GXP](tests/shader_portability/ngui_tint/PAIR.md) starts from vitaGL Cg, not translated Unity DXBC. |
 | 7 | PC production Cg manifest | **Partial.** [DXBC audit output](CAKEDX.md) and [open-launch inputs](tests/open_launch_shader/README.md) are separate; no full Unity-derived Cg pipeline manifest. |
