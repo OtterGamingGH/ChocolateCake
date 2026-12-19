@@ -40,5 +40,7 @@ mcs "${refs[@]}" -out:"$build/Managed/CampaignTest.exe" "$here/tests/campaign.cs
 "$build/host" "$mono_prefix" "$build/Managed/CampaignTest.exe" "$build/data" "${CAMPAIGN_TEST_SEED:-23711}" --campaign
 mcs "${refs[@]}" -out:"$build/Managed/XenolithTest.exe" "$here/tests/xenolith.cs"
 "$build/host" "$mono_prefix" "$build/Managed/XenolithTest.exe" "$build/data" 23711 --campaign
+mcs "${refs[@]}" -out:"$build/Managed/NecroaArrivalTest.exe" "$here/tests/necroa_arrival.cs"
+"$build/host" "$mono_prefix" "$build/Managed/NecroaArrivalTest.exe" "$build/data" 12345 --campaign
 mcs "${refs[@]}" -out:"$build/Managed/SaveSlotsTest.exe" "$here/tests/save_slots.cs" "$here/player/CampaignSave.cs"
 mono "$build/Managed/SaveSlotsTest.exe" "$build/data"
