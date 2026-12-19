@@ -12,4 +12,6 @@
 #define CC_ASSETS "app0:/sce_sys"
 #endif
 #define CC_FRONTEND CC_ASSETS "/frontend"
+#ifndef CC_MEDIA
 #define CC_MEDIA CC_ASSETS "/media"
+#endif

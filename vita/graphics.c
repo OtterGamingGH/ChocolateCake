@@ -183,12 +183,28 @@ static void quad(void){textured_quad(screen_quad);}
 
 void cc_video_quad(void){glDisable(GL_BLEND);quad();glEnable(GL_BLEND);}
 
+#ifdef CC_OPEN_LAUNCH_SHADER
+#ifndef CC_OPEN_RGBA_CACHE
+#define CC_OPEN_RGBA_CACHE "ux0:data/ChocolateCake/cache-open-launch"
+#endif
+static int use_open_launch;
+#endif
+// All of these passes use an unblended, untinted RGBA screen texture. Keep
+// NV12 video, blended NGUI, and the world renderer on their existing paths.
+static void opaque_rgba_quad(void){
+#ifdef CC_OPEN_LAUNCH_SHADER
+    if(use_open_launch){
+        glColor4ub(255,255,255,255);
+        cc_profile_draw();cc_open_launch_draw(screen_quad);
+        return;
+    }
+#endif
+    quad();
+}
+
 // Upload once before AVPlayer starts. Keep the same frame through decoder
 // shutdown, trophy registration, world load and managed scene construction.
 static GLuint launch;
-#ifdef CC_OPEN_LAUNCH_SHADER
-static int use_open_launch;
-#endif
 int cc_launch_prepare(void){
     gzFile input=gzopen(CC_MEDIA "/launch.gz","rb");
     if(!input)return 0;
@@ -199,20 +215,16 @@ int cc_launch_prepare(void){
     }
     free(rgba);gzclose(input);
 #ifdef CC_OPEN_LAUNCH_SHADER
-    if(launch)use_open_launch=cc_open_launch_init("ux0:data/ChocolateCake/cache-open-launch",cc_status);
+    if(launch)use_open_launch=cc_open_launch_init(CC_OPEN_RGBA_CACHE,cc_status);
 #endif
     return launch!=0;
 }
 int cc_launch_draw(void){
     if(!launch)return 0;
+    glDisable(GL_BLEND);
     glBindTexture(GL_TEXTURE_2D,launch);
-#ifdef CC_OPEN_LAUNCH_SHADER
-    if(use_open_launch){
-        glDisable(GL_BLEND);cc_profile_draw();cc_open_launch_draw(screen_quad);glEnable(GL_BLEND);
-        return 1;
-    }
-#endif
-    cc_video_quad();
+    opaque_rgba_quad();
+    glEnable(GL_BLEND);
     return 1;
 }
 void cc_launch_release(void){
@@ -224,7 +236,7 @@ void cc_background(const uint32_t *pixels){
     glClearColor(0.06f,0.08f,0.11f,1);
     glClear(GL_COLOR_BUFFER_BIT);
     upload(canvas,960,544,pixels,GL_CLAMP_TO_EDGE);
-    quad();
+    opaque_rgba_quad();
     glEnable(GL_BLEND);
 }
 
@@ -239,7 +251,7 @@ void cc_cached_background(const uint32_t *pixels){
             glTexSubImage2D(GL_TEXTURE_2D,0,0,0,960,544,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
         }
     }
-    quad();
+    opaque_rgba_quad();
     glEnable(GL_BLEND);
 }
 
@@ -249,7 +261,7 @@ void cc_title_background(const uint32_t *pixels){
         glGenTextures(1,&title);
         upload(title,960,544,pixels,GL_CLAMP_TO_EDGE);
     } else glBindTexture(GL_TEXTURE_2D,title);
-    quad();
+    opaque_rgba_quad();
     glEnable(GL_BLEND);
 }
 

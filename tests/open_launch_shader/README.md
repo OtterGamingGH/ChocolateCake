@@ -1,13 +1,12 @@
-# ChocolateCake launch-picture shader and first-boot cache
+# ChocolateCake open RGBA shader and first-boot cache
 
-This experiment covers only the **unlit, unblended launch-picture quad** in
-`cc_launch_draw`: the existing 960×544 orthographic position/UV mapping and a
-single RGBA texture. The two open compiler profiles are the same matrix/UV and
-pass-through sampler from the earlier fixture. The new milestone runs their
-compiler and persistent cache on Vita and checks the port's actual coordinate
-mapping on Linux. It is not a new game shader translation, not a Unity/DXBC
-pipeline, and does not cover NGUI, gameplay, preview lighting or fixed-function
-warmup.
+This opt-in path covers **unlit, unblended full-screen RGBA**: the launch
+picture, title backdrop, cached menu backdrop, and direct RGBA background.
+It preserves the existing 960×544 orthographic position/UV mapping and
+reuses one cached matrix/UV and pass-through sampler pair. NV12 intro
+video, blended NGUI widgets, world rendering, and fixed-function warmup
+still use the existing paths. This does not replace the game’s required
+vitaGL runtime compiler or translate Unity/DXBC shaders.
 
 When enabled, a cache miss runs `vsc_compile_spirv` from open-shacccg
 `26da8ebc44717147d002c60d4a80cd6604aace7f`. Each exactly sized GXP must match its
@@ -35,6 +34,9 @@ bash tests/open_launch_shader/cache-linux.sh /new/open-inputs /new/host-cache-te
 bash tests/open_launch_shader/replay-linux.sh /path/to/Vita3K-AppDir /new/host-cache-test/cache /new/linux-draw
 bash tests/open_launch_shader/build-vita.sh /path/to/pinned/toolchain /new/open-inputs /new/vita-fixture
 bash tests/open_launch_shader/replay-vita3k.sh /path/to/Vita3K-AppDir /new/vita-fixture/draw.vpk /new/vita-replay
+
+CC_OPEN_RGBA_TEST=1 bash tests/open_launch_shader/build-vita.sh /path/to/pinned/toolchain /new/open-inputs /new/rgba-fixture
+CC_OPEN_RGBA_TEST=1 bash tests/open_launch_shader/replay-vita3k.sh /path/to/Vita3K-AppDir /new/rgba-fixture/draw.vpk /new/rgba-replay
 ```
 
 The Linux run compares every pixel (960×544 RGBA) of a synthetic four-color
@@ -46,8 +48,13 @@ the program but the pinned Vita3K OpenGL path faulted during framebuffer
 readback. Vita3K pixels, physical Vita, and full-game visual parity remain
 unverified.
 
+The RGBA fixture exercises the four real graphics entry points with
+synthetic surfaces in a disposable profile. Vita3K completed all four,
+with zero GL error and zero app exit on cold, warm, and one-stage repair
+runs. It checks draw dispatch, not Vita3K pixel readback or a full-game boot.
+
 The real port can be built with `CC_OPEN_LAUNCH_INPUTS=/new/open-inputs` for
 private experiments. Default builds do not enable the change. The fallback
-still draws the same asset via existing fixed function if the optional program
-won't initialize. The real port's exact matched data, legit runtime compiler,
+still draws via existing fixed function if the optional program won't
+initialize. The real port's exact matched data, runtime compiler,
 and all other platform prerequisites remain required even with this flag.
