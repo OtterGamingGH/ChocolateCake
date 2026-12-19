@@ -90,3 +90,39 @@ also saved and reopened day 9, then exited the private input replay
 normally after all 116 frames. The release build uses normal controls.
 No texture assets, shader math, or drawing order were changed. These
 are stock Vita3K results, not a physical-Vita memory high-water test.
+
+## Broad menu working-set sweep
+
+The Save fix's 13 MiB Vita AOT default is unchanged. For diagnosis,
+compare 13 and 16 MiB in the **same profiled Linux AOT binary**:
+
+```sh
+python3 tests/ngui_texture_cache/menu_sweep.py /path/to/profiled-package \
+  /path/to/new-results --budgets 13 16
+```
+
+This changes GPU texture-cache capacity only. The optional dirty-only path
+is off, and 3D previews, original art, sample modes and input remain
+unchanged. The first pair compares each captured frame byte for byte.
+Later pairs alternate order without taking screenshots. Upload totals
+are for the whole trace, including entering and leaving the menu.
+
+| Actual input route | Uploaded MB at 13 MiB | Uploaded MB at 16 MiB |
+| --- | ---: | ---: |
+| Switch Settings tabs | 124.48 | 15.61 |
+| Change audio volume | 17.78 | 15.61 |
+| Toggle Clouds setting | 522.15 | 15.61 |
+| Title, Options and Help | 59.79 | 20.40 |
+| Help and Guide | 108.41 | 17.71 |
+| Classic picker | 22.37 | 22.37 |
+| Special picker | 19.75 | 19.75 |
+| Cure picker | 36.65 | 22.63 |
+| Speed Run picker | 48.10 | 22.89 |
+| Official Scenarios | 110.35 | 19.08 |
+
+All 278 captured frames across the ten routes were byte-identical.
+Eight routes uploaded fewer bytes, but two pickers did not improve.
+The peak cached-payload counter can approach 16 MiB in this configuration;
+it is not total GPU or process memory. The upload result isolates
+texture churn, not Vita frame rate or stable hardware headroom, and it
+is not a reason to raise the shipping default by itself.
