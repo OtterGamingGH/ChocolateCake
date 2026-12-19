@@ -50,10 +50,12 @@ vitaShaRK and SceShaccCgExt libraries are not substitutes for that module.
 The open shader fixture exercises an original textured draw, not the game's
 shader set or a replacement for the runtime compiler.
 
-Plague Inc: Evolved and its assets belong to their respective rights holders.
-Third-party component notices, including [Radical's license](hybrid/LICENSE),
-remain with the corresponding code. This snapshot does not assign a new
-project-wide license.
+## License
+
+ChocolateCake's original project-owned source code is [GPL-3.0-only](LICENSE).
+[Licensing and attribution](LICENSING.md) explains what is covered.
+Third-party components keep their own terms; original game content,
+artwork, and trademarks are not granted under the source license.
 
 ## 0.1 release candidate
 
