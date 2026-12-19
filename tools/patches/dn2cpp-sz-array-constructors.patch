@@ -1,0 +1,32 @@
+--- a/runtime/core/intrinsics/dn2cpp_system_reflection.cpp
++++ b/runtime/core/intrinsics/dn2cpp_system_reflection.cpp
+@@ -9557,7 +9557,14 @@
+ {
+     auto reflection = ti->reflection();
+-    if (!dn2cpp_is_md_array(ti) || ti->elementType == nullptr || ti->arrayRank < 1 || ti->arrayRank > 32
++    const bool ranked = dn2cpp_is_md_array(ti);
++    // A flat SZ array has one CLR-provided .ctor(Int32), surfaced by
++    // Activator and XML deserializers even though it has no MethodDef.
++    // Jagged arrays expose additional constructors and need their own model.
++    const bool vector = dn2cpp_is_sz_array(ti) && ti->elementType != nullptr
++        && (ti->elementType->flags & DN2CPP_TF_ARRAY) == 0;
++    if ((!ranked && !vector) || ti->elementType == nullptr || ti->arrayRank < 1 || ti->arrayRank > 32
+         || reflection.ctorCount != 0 || dn2cpp_type_contains_generic_parameters(ti))
+         return reflection;
++    const int32_t count = ranked ? 2 : 1;
+     struct Signature
+     {
+@@ -9594,5 +9601,5 @@
+     {
+         Constructors ctors{};
+-        for (int32_t i = 0; i < 2; i++)
++        for (int32_t i = 0; i < count; i++)
+         {
+             int32_t arity = (i + 1) * ti->arrayRank;
+@@ -9604,5 +9611,5 @@
+     }
+     reflection.ctors = Dn2CppMetadataTable<Dn2CppMethodInfo>::from_raw(found->second.data());
+-    reflection.ctorCount = 2;
++    reflection.ctorCount = count;
+     return reflection;
+ }

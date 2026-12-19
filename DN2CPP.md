@@ -98,6 +98,14 @@ Apply the ChocolateCake compiler patches in this order:
 3. [Managed equality for arrays marked ByValArray](tools/patches/dn2cpp-managed-byvalarray-equality.patch)
 4. [SafeHandle lifetime around native calls](tools/patches/dn2cpp-pinvoke-safehandle.patch)
 
+For the AOT campaign runtime, also apply
+[one-dimensional array constructors](tools/patches/dn2cpp-sz-array-constructors.patch)
+to the pinned dn2cpp checkout. This fifth patch changes the C++ runtime only;
+relink an existing generated player without rebuilding the CLI. It gives
+flat vector arrays their CLR-provided length constructor through the existing
+reflection binder and array allocator. Ranked arrays retain their current
+behavior; jagged arrays are outside this patch.
+
 The shared SafeHandle path retains each managed handle through the native call,
 then releases it on success or failure. It does not fake Steam responses or
 provide the native Steamworks service on Vita. The Linux native fixture checks

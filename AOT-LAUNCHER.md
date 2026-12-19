@@ -111,4 +111,8 @@ to read public `NotSerialized` reflection handles in the event model. The
 private AOT input now marks those four existing exclusions explicitly with
 `XmlIgnore`. The Mono input, authored XML, and game rules are unchanged.
 `tests/dn2cpp_xml_stage.sh` checks the scoped rewrite without game assets.
-The next linked campaign retest is still required.
+With that fix and [the flat-array reflection constructor patch](DN2CPP.md),
+native AOT reached actual Linux gameplay in Classic and Xenolith. The
+Xenolith probe registered two impacts and two evolutions. Save/reload still
+failed before writing a successful save, starting at an unretained country
+property accessor. Vita3K and physical Vita gameplay are still unverified.
