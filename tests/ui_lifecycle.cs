@@ -30,6 +30,7 @@ namespace ChocolateCake {
         internal sealed class Node {
             internal int GameId,TransformId,Parent,Layer;
             internal bool Active,TransformChanged;
+            internal uint ActiveStamp;
             internal string Name;
             internal int[] Children;
             internal Vector3 Position,Scale;
@@ -49,10 +50,30 @@ namespace ChocolateCake {
         internal Scene(){Current=this;}
         internal Node Of(GameObject self){return nodes[self.Id];}
         internal Node Of(Component self){return nodes[self.Id];}
-        internal bool Active(Node self){
-            for(var n=self;n!=null;n=n.Parent==0?null:nodes[n.Parent])if(!n.Active)return false;
+        internal int ParentLookups;
+        internal Node Parent(Node n){
+            ++ParentLookups;
+            return n.Parent==0?null:nodes[n.Parent];
+        }
+        internal void RemoveForFixture(Behaviour component){
+            var entry=managedBehaviours[component.Id];
+            entry.Destroy();
+            UnscheduleBehaviour(entry);
+        }
+        internal bool UncachedActiveForFixture(Node node){
+            for(var n=node;n!=null;n=n.Parent==0?null:nodes[n.Parent])
+                if(!n.Active)return false;
             return true;
         }
+        internal void DetachForFixture(Node node){
+            node.Parent=0;
+            InvalidateHierarchyActivity();
+        }
+        internal void ForceEpochRolloverForFixture(){
+            hierarchyActivityEpoch=uint.MaxValue-1;
+            InvalidateHierarchyActivity();
+        }
+
         internal GameObject Game(Node n){return n.Game ?? (n.Game=new GameObject{Id=n.GameId});}
         internal Transform Tr(Node n){return new Transform{Id=n.TransformId};}
         internal void AttachComponent(Component c,int id,int game){
@@ -69,7 +90,8 @@ namespace ChocolateCake {
         internal Passive(Action<string> log){this.log=log;}
         void Awake(){log("awake");}
         void OnEnable(){log("enable");}
-        void OnDisable(){log("disable");}
+        internal Action DisableAction;
+        void OnDisable(){log("disable");DisableAction?.Invoke();}
         void OnDestroy(){log("destroy");}
     }
     sealed class Active:MonoBehaviour {
@@ -118,8 +140,49 @@ namespace ChocolateCake {
             scene.SetActive(scene.Of(root),true);Expect(events,"enable");
             scene.SetEnabled(second,true);
             ++Time.frameCount;scene.TickUi();Expect(events,"first.update","second.update","late.update");
+            scene.RemoveForFixture(second);
+            if(scene.TickEntries!=2 || scene.AllEntries!=2002)throw new Exception("Retained removed entry");
+            ++Time.frameCount;scene.TickUi();Expect(events,"first.update","late.update");
+            var child=scene.CreateUiObject("child",root,Vector3.zero);
+            var grandchild=scene.CreateUiObject("grandchild",child,Vector3.zero);
+            var node=scene.Of(grandchild);
+            if(!scene.Active(node))throw new Exception("Initial visibility");
+            scene.ParentLookups=0;
+            for(int i=0;i<1000;i++)
+                if(!scene.Active(node))throw new Exception("Warm active");
+            if(scene.ParentLookups!=0)throw new Exception("Warm ancestor walk");
+            scene.SetActive(scene.Of(child),false);
+            if(scene.Active(node))throw new Exception("Hidden ancestor");
+            scene.SetActive(scene.Of(child),true);
+            if(!scene.Active(node))throw new Exception("Restored ancestor");
+            // The very first ancestor callback must see invalidated descendants.
+            passive.DisableAction=()=>{
+                if(scene.Active(node))throw new Exception("Reentrant stale visibility");
+            };
+            scene.SetActive(scene.Of(root),false);Expect(events,"disable");
+            passive.DisableAction=null;
+            scene.SetActive(scene.Of(root),true);Expect(events,"enable");
+            scene.ForceEpochRolloverForFixture();
+            if(node.ActiveStamp!=0 || !scene.Active(node))throw new Exception("Epoch rollover");
             scene.Shutdown();Expect(events,"disable","destroy");
-            Console.WriteLine("UI lifecycle: 2,000 callback-free tick entries skipped; activation, start/update ordering and in-frame additions verified.");
+
+            var random=new Random(731);
+            var tree=new Scene();
+            var objs=new GameObject[128];
+            for(int i=0;i<objs.Length;i++)
+                objs[i]=tree.CreateUiObject(i.ToString(),i==0?null:objs[random.Next(i)],Vector3.zero);
+            for(int round=0;round<500;round++){
+                var changed=tree.Of(objs[random.Next(objs.Length)]);
+                if(round%7==0)tree.DetachForFixture(changed);
+                else tree.SetActive(changed,random.Next(2)==0);
+                foreach(var obj in objs){
+                    var item=tree.Of(obj);
+                    bool expected=tree.UncachedActiveForFixture(item);
+                    if(tree.Active(item)!=expected || tree.Active(item)!=expected)
+                        throw new Exception("Cached/uncached mismatch while mutating hierarchy");
+                }
+            }
+            Console.WriteLine("UI lifecycle: 2,000 callback-free tick entries skipped; activation, start/update ordering and in-frame additions verified; 1,000 warm hierarchy reads used zero parent lookups; 64,000 changed-tree states match the uncached walk.");
         }
     }
 }

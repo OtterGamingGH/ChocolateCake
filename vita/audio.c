@@ -123,19 +123,14 @@ static void start_voices(void){
     unsigned tail=load(&cmd_tail),head=load(&cmd_head);
     while(tail!=head){
         const struct sample *source=&cues[commands[tail++%COMMANDS]];
+        if(!source->data || !source->frames)continue;
         for(unsigned v=0;v<VOICES;v++)if(!voices[v].sample){
             voices[v]=(struct voice){source,0};break;
         }
     }
     store(&cmd_tail,tail);
 }
-static int16_t limit(int32_t s){
-    int sign=s<0?-1:1;
-    int a=s*sign;
-    if(a<=24576)return s;
-    int over=a-24576;
-    return sign*(24576+(int)((int64_t)8191*over/(8191+over)));
-}
+#include "audio_mix.inc"
 static void *mix_blocks(void *unused){
     (void)unused;
     unsigned waiting=1,ramp=0;
@@ -180,30 +175,22 @@ static void *mix_blocks(void *unused){
         store(&read_at,r);
         start_voices();
         int32_t effects[SAMPLES];
-        unsigned count=0;
+        unsigned used=0;
+        int audible=ev || old_ev;
         for(unsigned v=0;v<VOICES;v++){
             struct voice *voice=voices+v;
             if(!voice->sample)continue;
             const struct sample *clip=voice->sample;
             unsigned n=clip->frames-voice->pos;
             if(n>FRAMES)n=FRAMES;
-            const int16_t *samples=clip->data+2*voice->pos;
-            if(!count){
-                for(unsigned j=0;j<2*n;j++)effects[j]=samples[j];
-                if(n<FRAMES)memset(effects+2*n,0,(SAMPLES-2*n)*sizeof(*effects));
-            }else for(unsigned j=0;j<2*n;j++)effects[j]+=samples[j];
-            count++;
+            // Keep playback positions advancing even while effects are muted.
+            if(audible)used=accumulate_effect(effects,used,clip->data+2*voice->pos,n);
             voice->pos+=n;
             if(voice->pos==clip->frames)voice->sample=NULL;
         }
-        // Sum voices at 32 bits and apply the shared 2/3 effects gain once.
-        if(count)for(unsigned i=0;i<FRAMES;i++){
-            int volume=ev==old_ev || i>=128?ev:old_ev+(ev-old_ev)*(int)i/128;
-            mix[2*i]+=effects[2*i]*volume/150;
-            mix[2*i+1]+=effects[2*i+1]*volume/150;
-        }
+        apply_effects(mix,effects,used,old_ev,ev);
         old_mv=mv;old_ev=ev;
-        for(unsigned i=0;i<SAMPLES;i++)pcm[i]=limit(mix[i]);
+        for(unsigned i=0;i<SAMPLES;i++)pcm[i]=limit_sample(mix[i]);
         store(&prepared,next+1);
         unsigned elapsed=(unsigned)(audio_now()-begin);
         maximum(&worst_mix,elapsed);

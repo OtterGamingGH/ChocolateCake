@@ -25,7 +25,7 @@ namespace ChocolateCake {
             if(managedBehaviours.TryGetValue(id,out entry)){
                 entry.Destroy();
                 StopRoutines(entry.Component,null);
-                lifecycle.Remove(entry);
+                UnscheduleBehaviour(entry);
                 node.Behaviours.Remove(entry);
                 managedBehaviours.Remove(id);
             }
@@ -37,7 +37,10 @@ namespace ChocolateCake {
             var children=node.Children;
             node.Children=Array.Empty<int>();
             foreach(int id in children){
-                var child=nodes[id];child.Parent=0;DropNode(child);
+                var child=nodes[id];
+                child.Parent=0;
+                InvalidateHierarchyActivity();
+                DropNode(child);
             }
             if(node.Components!=null)
                 while(node.Components.Count!=0)DropComponent(node,node.Components[node.Components.Count-1]);

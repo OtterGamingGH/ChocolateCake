@@ -17,6 +17,7 @@ namespace ChocolateCake {
             internal int[] Children;
             internal string Name;
             internal bool Active;
+            internal uint ActiveStamp;
             internal bool TransformChanged;
             internal Transforms.Cache Matrices;
             internal int Layer;
@@ -84,10 +85,6 @@ namespace ChocolateCake {
         }
         internal Node Parent(Node n) { return n.Parent==0 ? null : nodes[n.Parent]; }
         internal Node Child(Node n,int index) { return nodes[n.Children[index]]; }
-        internal bool Active(Node n) {
-            for (; n!=null; n=Parent(n)) if (!n.Active) return false;
-            return true;
-        }
         internal Node Descend(Node node,string[] parts,int start,bool activeOnly) {
             if(start==parts.Length) return node;
             foreach(int id in node.Children) {

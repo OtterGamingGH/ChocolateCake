@@ -1,0 +1,41 @@
+; Synthetic portable fixture using the matrix + second-attribute profile.
+OpCapability Shader
+OpMemoryModel Logical GLSL450
+OpEntryPoint Vertex %main "main" %vertex %tex %position %uv
+OpName %vertex "aPosition"
+OpName %tex "aTexcoord"
+OpName %matrix "wvp"
+OpName %uv "uv"
+OpDecorate %vertex Location 0
+OpDecorate %tex Location 1
+OpDecorate %position BuiltIn Position
+OpDecorate %uv Location 0
+%void = OpTypeVoid
+%main_t = OpTypeFunction %void
+%f = OpTypeFloat 32
+%vec2 = OpTypeVector %f 2
+%vec3 = OpTypeVector %f 3
+%vec4 = OpTypeVector %f 4
+%mat4 = OpTypeMatrix %vec4 4
+%in2 = OpTypePointer Input %vec2
+%in3 = OpTypePointer Input %vec3
+%out2 = OpTypePointer Output %vec2
+%out4 = OpTypePointer Output %vec4
+%uniformmat = OpTypePointer Uniform %mat4
+%one = OpConstant %f 1
+%vertex = OpVariable %in3 Input
+%tex = OpVariable %in2 Input
+%position = OpVariable %out4 Output
+%uv = OpVariable %out2 Output
+%matrix = OpVariable %uniformmat Uniform
+%main = OpFunction %void None %main_t
+%start = OpLabel
+%mat = OpLoad %mat4 %matrix
+%p = OpLoad %vec3 %vertex
+%pos = OpCompositeConstruct %vec4 %p %one
+%clip = OpMatrixTimesVector %vec4 %mat %pos
+OpStore %position %clip
+%texuv = OpLoad %vec2 %tex
+OpStore %uv %texuv
+OpReturn
+OpFunctionEnd

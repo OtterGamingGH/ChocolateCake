@@ -115,6 +115,8 @@ namespace ChocolateCake {
         internal void SetActive(Node node,bool value) {
             if(node.Active==value) return;
             node.Active=value;
+            // Publish the change before any callbacks inspect descendant visibility.
+            InvalidateHierarchyActivity();
             RefreshVisibility(node);
         }
 
@@ -185,6 +187,11 @@ namespace ChocolateCake {
             TickRoutines();
             int count=tickLifecycle.Count;
             for(int i=0;i<count;i++)tickLifecycle[i].Tick();
+        }
+
+        void UnscheduleBehaviour(BehaviourState entry) {
+            lifecycle.Remove(entry);
+            if(entry.HasTickCallbacks)tickLifecycle.Remove(entry);
         }
 
         void DisposeBehaviours() {

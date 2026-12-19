@@ -1,8 +1,8 @@
 # ChocolateCake
 
 Experimental PS Vita port of Plague Inc: Evolved. This repository contains the
-**01.25 source snapshot**, not an installable release. Some historical documents
-describe 01.24 or older builds.
+**01.25 source snapshot and ongoing v2 optimizations**, not an installable
+release. Some historical documents describe 01.24 or older builds.
 
 ## Build inputs
 
@@ -19,8 +19,21 @@ historical tests expect local captures and cannot run from this checkout alone.
 Keep staged game files, saves, and build outputs outside the source tree.
 
 - [Optimization guides v2 (ZIP)](ChocolateCake_Individual_Guides_v2.zip)
+- [Open shader compiler and Vita3K translation fixture](tests/shader_portability/README.md)
 - [Historical implementation notes](REFERENCE-01.24.md)
 - [Physical Vita test checklist](HARDWARE.md)
+
+## Focused regression tests
+
+`bash tests/audio_mix.sh` checks the optimized mixer against its previous PCM
+arithmetic without any game assets. `bash tests/ui_lifecycle.sh` uses Mono and
+synthetic scene nodes to check callback ordering, destruction, and hierarchy
+visibility against the uncached walk.
+
+The Vita runner uses the separate PSM runtime shader compiler. The VitaSDK
+vitaShaRK and SceShaccCgExt libraries are not substitutes for that module.
+The open shader fixture exercises an original textured draw, not the game's
+shader set or a replacement for the runtime compiler.
 
 Plague Inc: Evolved and its assets belong to their respective rights holders.
 Third-party component notices, including [Radical's license](hybrid/LICENSE),
