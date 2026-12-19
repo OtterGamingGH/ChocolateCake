@@ -48,7 +48,7 @@ one entry; results from the asset/codec follow-up are called out explicitly.
 
 | Row | Work item | Status / implementation evidence and missing gate |
 |---|---|---|
-| 4 | Texture inventory | **Partial.** [Triage metadata](CAKETEX.md), [known staged textures](tools/cakecodec.py); no exhaustive original texture/mip/filter/atlas inventory. |
+| 4 | Texture inventory | **Partial.** [Source inventory](tools/caketex_sources.py) covers 697 original records and raw sampling/mip metadata, including 103 resolved Sprite texture links. 44 unresolved material references, semantic classification, custom NGUI atlas mapping, and actual alpha-bearing pixels remain unknown. |
 | 5 | Encode candidates | **Partial.** RGBA8888/RGBA4444/BC3 have [offline tests](tests/test_caketex.py); PVRTC and native tiled/mipped layout unverified. |
 | 6 | Quality scores | **Partial.** [Composited alpha, edge and seam tests](CAKECODEC.md); representative assets only, no full decision/manual override review. |
 | 7 | Protect data textures | **Implemented for covered UI and ID assets.** [Policy fixture](tests/test_cakecodec.py) rejects lossy substitutions; [CakeArchive](CAKEARCHIVE.md) restores exact ZIP bytes. Not an exhaustive classification of Unity masks/fonts. |

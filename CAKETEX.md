@@ -29,3 +29,24 @@ that cannot be reconstructed from colors alone. Use `--override keep_source`
 to protect another image. Any suggested format is an offline recommendation:
 Vita layout, alignment, mips, sampling, upload, memory usage and rendered
 parity still need target checks before a format can be enabled in-game.
+
+## Original-source inventory
+
+```sh
+python3 tools/caketex_sources.py /path/to/PlagueIncEvolved_Data > original-textures-local.json
+python3 tests/test_caketex_sources.py
+```
+
+This optional read-only UnityPy audit records serialized sizes, color-space
+and alpha-optional flags, mip counts, filtering/wrap settings, streamed
+sizes, and observed Sprite/Material links. It doesn't decode or export
+pixels: an alpha-optional flag isn't an opacity result, and a material
+reference isn't a proof of runtime usage. Unknown semantic roles always
+keep the source. It scans the top-level Unity asset serializations and
+`level0`; custom NGUI atlases still need dedicated linkage.
+
+The matching local install returned 697 Texture2D records, 343 mipmapped.
+All 103 Sprite texture links resolved within the scan; 369 of 413 material
+texture links resolved. The 44 other links remain explicit, not guessed
+or marked safe for compression. No SpriteAtlas objects were serialized
+in this scan. This doesn't rule out custom atlas packing.
