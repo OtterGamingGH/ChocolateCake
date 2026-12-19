@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Short x86_64 AppDir smoke test. Use your own Vita3K and runtime modules.
+# Short x86_64 AppDir smoke test. Use your own Vita3K and runtime module.
+set -eu
 expect=${SMOKE_EXPECT:-managed}
 case "$expect" in
     managed) want_args=4 ;;
@@ -7,7 +8,8 @@ case "$expect" in
     *) echo "Invalid SMOKE_EXPECT: $expect" >&2; exit 2 ;;
 esac
 if (( $# != want_args )); then
-    echo "Usage: $0 AppDir release.vpk Evolved runtime-modules.zip" >&2
+    echo "Usage: $0 AppDir release.vpk Evolved libshacccg.suprx" >&2
+    echo "An existing runtime-modules.zip is also supported." >&2
     echo "For the prerequisite regression: SMOKE_EXPECT=missing-compiler $0 AppDir release.vpk Evolved" >&2
     exit 2
 fi
@@ -31,7 +33,18 @@ ln -s Vita3K/ux0 "$XDG_DATA_HOME/Vita3K/ux0"
 cp -a --reflink=auto "$data" "$root/ux0/data/Evolved"
 unzip -qo "$2" -d "$app"
 if [[ $expect == managed ]]; then
-    unzip -qo "$4" ur0/tai/kubridge.skprx ur0/data/libshacccg.suprx -d "$root"
+    module=$(realpath "$4")
+    case "$module" in
+      *.suprx)
+        test -s "$module"
+        install -D -m 0644 "$module" "$root/ur0/data/libshacccg.suprx" ;;
+      *.zip)
+        # Import only the compiler module from an existing, authorized pack.
+        # Vita3K 4696 provides kubridge HLE; a kernel plugin is not needed here.
+        unzip -qo "$module" ur0/data/libshacccg.suprx -d "$root"
+        test -s "$root/ur0/data/libshacccg.suprx" ;;
+      *) echo "Use your own libshacccg.suprx or existing runtime-modules.zip" >&2; exit 2 ;;
+    esac
 fi
 if [[ -n ${VITA_VS0:-} ]]; then cp -a --reflink=auto "$(realpath "$VITA_VS0")" "$root/vs0"; fi
 printf 'initial-setup: true\nshow-welcome: false\nbackend-renderer: OpenGL\npref-path: "%s"\n' "$root" >"$XDG_CONFIG_HOME/Vita3K/config.yml"
