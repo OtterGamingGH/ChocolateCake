@@ -71,6 +71,11 @@ cooks generated the same 127 file hashes and pack marker using:
   6.14.1 and vitaGL revision `76f43e6`. The binaries archive does not
   bundle that toolchain, FMOD, the system shader module, or game assets.
 
+The normal paired AOT 01.25 VPK booted to the actual title in stock
+Vita3K using one of these fresh CakePatch outputs. All 127 payloads matched
+the paired data ZIP, and its 960×544 title matched the earlier native AOT
+title at every RGB pixel. This is a startup check, not a hardware test.
+
 A different encoder, dependency, or runtime bundle may produce a valid
 local pack that a different launcher expects. Keep the ID check enabled
 when building data for the paired VPK.
