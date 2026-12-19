@@ -22,3 +22,13 @@ the baseline, so no change to the lossless NGUI texture path was needed.
 That check does not establish a pixel-perfect match to the original Unity
 HUD as a whole; portrait, action overlays and feedback animation are
 separate.
+
+## World portrait
+
+The original `CountryStateCamera.UpdateCountryState(null)` uses its
+serialized default image definition. Its state-zero texture is
+`CountryState_Western_1-2`, not the UK country tile. The cooker makes a
+static 80×80 tile from the original local input. The build carries this
+as app-local media, so the existing external data package and saves do
+not change. This fixes the displayed image, not Unity's camera
+animation or the full country-actions overlay.

@@ -25,7 +25,7 @@ sealed partial class CampaignView : IDisposable {
     readonly byte[] ids;
     readonly Country[] countries;
     readonly Dictionary<Country,int> indices=new Dictionary<Country,int>();
-    readonly string[] names; readonly int worldPortrait;
+    readonly string[] names;
     readonly short[] markers;
     readonly MapSpreadDots spreadDots;
     readonly uint[] colors=new uint[256];
@@ -66,7 +66,7 @@ sealed partial class CampaignView : IDisposable {
         if(ids.Length!=Width*Height)throw new InvalidDataException("Map surface");
         var keys=File.ReadAllLines(Path.Combine(content,"countries.txt"));
         if(keys.Length>=255)throw new InvalidDataException("Map country count");
-        worldPortrait=Array.IndexOf(keys,"united_kingdom")+1;centers=FindCenters(keys.Length+1);
+        centers=FindCenters(keys.Length+1);
         spreadDots=MapSpreadDots.Load(content,ids,keys.Length+1);
         markers=new short[(256+(spreadDots==null?0:MapSpreadDots.Limit))*3];
         session=new ClassicSession(scene,keys,type,difficulty,chosenName,mode,scenarioId,geneIds,strain,save!=null);
@@ -646,7 +646,7 @@ sealed partial class CampaignView : IDisposable {
         bool xeno=disease.isXenolithType;
         string headline=fromCountry!=null?notice:session.Started?null:(IsCure?"Choose a headquarters":"Choose a starting country");
         if(string.IsNullOrEmpty(headline))headline="";
-        hud.MapWidgets(session,country,selected==0?worldPortrait:selected,day,
+        hud.MapWidgets(session,country,selected,day,
             Alert?0:session.Speed,(zoom-MinZoom)/(3.5f-MinZoom),Alert?"":headline,screen==Screen.News?choice:-1);
         if(practice){
             string tip=!session.Started?"Select a starting country.":session.Disease.technologies.Any(t=>session.Disease.IsTechEvolved(t))?"Use World to review spread and research.":"Collect DNA bubbles, then open Disease to evolve.";

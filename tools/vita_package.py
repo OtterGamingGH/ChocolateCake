@@ -13,6 +13,7 @@ VITA_FILES=('eboot.bin','sce_sys/param.sfo','sce_sys/icon0.png','sce_sys/pic0.pn
 
 OPEN_CODEC = 'modules/open_intro_codec.suprx'
 OPEN_CODEC_NOTICES = ('LICENSE-FFmpeg-LGPL-2.1.txt','NOTICE-FFmpeg.txt')
+WORLD_PORTRAIT = 'media/world-portrait.rgba'
 SPREAD_DOTS = 'media/spread-dots.bin'
 SPREAD_DOTS_HEAD = struct.Struct('<4s3f256f')
 SPREAD_DOTS_PALETTES = SPREAD_DOTS_HEAD.size + 128*64*4
@@ -34,13 +35,19 @@ def validate_spread_dots(raw):
 def optional_launch_media(stage):
     # This file is regenerated from the player's own game by the patcher.
     # App-local placement keeps old external pack fingerprints compatible.
+    media={}
     spread = stage/'sce_sys'/SPREAD_DOTS
-    if not spread.exists() and not spread.is_symlink():
-        return {}
-    if spread.is_symlink() or not spread.is_file() or spread.stat().st_size != SPREAD_DOTS_SIZE:
-        raise ValueError('Invalid staged spread sprite file')
-    validate_spread_dots(spread.read_bytes())
-    return {SPREAD_DOTS: spread}
+    if spread.exists() or spread.is_symlink():
+        if spread.is_symlink() or not spread.is_file() or spread.stat().st_size != SPREAD_DOTS_SIZE:
+            raise ValueError('Invalid staged spread sprite file')
+        validate_spread_dots(spread.read_bytes())
+        media[SPREAD_DOTS]=spread
+    portrait=stage/'sce_sys'/WORLD_PORTRAIT
+    if portrait.exists() or portrait.is_symlink():
+        if portrait.is_symlink() or not portrait.is_file() or portrait.stat().st_size != 80*80*4:
+            raise ValueError('Invalid staged World portrait')
+        media[WORLD_PORTRAIT]=portrait
+    return media
 
 def launcher_entries(stage):
     entries={name:stage/name for name in VITA_FILES}
@@ -84,7 +91,7 @@ def content(stage):
         for f in sorted(folder.rglob('*')):
             if not f.is_file():continue
             key=f.relative_to(stage/'sce_sys').as_posix()
-            if key==SPREAD_DOTS:continue
+            if key in (SPREAD_DOTS,WORLD_PORTRAIT):continue
             if key=='frontend/prefabs.bin':f=compact/'sce_sys'/key
             add('Content/'+key,f)
     for group in ('Managed','lib','etc'):tree(stage/group,'Runtime/'+group)

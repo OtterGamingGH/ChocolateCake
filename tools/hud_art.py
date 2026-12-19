@@ -121,6 +121,13 @@ def bake(data,dest,portraits=True):
     if not portraits:return
     names = (dest.parents[2]/'countries.txt').read_text().splitlines()
     textures = {r.peek_name().lower().replace('_',''):r for r in assets.values() if r.type.name=='Texture2D'}
+    # World has no country selected: the original CountryStateCamera
+    # default definition references the Western state-zero texture.
+    dest_world=dest.parent.parent/'media/world-portrait.rgba'
+    dest_world.parent.mkdir(exist_ok=True,parents=True)
+    world=ImageOps.fit(textures['countrystatewestern1-2'].read().image.convert('RGB'),
+                       (80,80),Image.Resampling.LANCZOS)
+    dest_world.write_bytes(world.convert('RGBA').tobytes())
     # Fixed-length records let the Vita read only the selected portrait.
     for level,suffix in enumerate(('1-2','3','4-5','6-7')):
         portraits = bytearray()

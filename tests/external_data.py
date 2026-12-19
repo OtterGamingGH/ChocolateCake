@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import hashlib, subprocess, argparse, os, struct, sys, zlib
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
-from vita_package import VITA_FILES, OPEN_CODEC, OPEN_CODEC_NOTICES, SPREAD_DOTS, validate_spread_dots
+from vita_package import VITA_FILES, OPEN_CODEC, OPEN_CODEC_NOTICES, SPREAD_DOTS, WORLD_PORTRAIT, validate_spread_dots
 
 def check(ok,what):
     if not ok: raise RuntimeError(what)
@@ -45,6 +45,9 @@ def verify(vpk,data):
                 check(b'FFmpeg' in notice or b'GNU LESSER GENERAL PUBLIC LICENSE' in notice,
                       'Missing open decoder licensing notice')
             expected.extend((OPEN_CODEC,*OPEN_CODEC_NOTICES))
+        if WORLD_PORTRAIT in z.namelist():
+            check(z.getinfo(WORLD_PORTRAIT).file_size==80*80*4,'Invalid World portrait')
+            expected.append(WORLD_PORTRAIT)
         if SPREAD_DOTS in z.namelist():
             validate_spread_dots(z.read(SPREAD_DOTS))
             expected.append(SPREAD_DOTS)

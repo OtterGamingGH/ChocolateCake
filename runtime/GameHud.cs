@@ -88,6 +88,26 @@ namespace ChocolateCake {
         }
 
         void UpdatePortrait(int country,int state){
+            if(portraitMaterial==null)return;
+            if(country==0){
+                if(portraitKey==0)return;
+                // CountryStateCamera uses its serialized default image when
+                // no country is selected. Don't show the last country or UK.
+                Array.Clear(portrait,0,portrait.Length);
+                var app=(assets.StartsWith("/ux0:",StringComparison.Ordinal)?"/":"")+"app0:/";
+                var path=app+"media/world-portrait.rgba";
+                if(!File.Exists(path))path=Path.Combine(Path.GetDirectoryName(assets),"media","world-portrait.rgba");
+                if(!File.Exists(path))path=app+"sce_sys/media/world-portrait.rgba";
+                if(File.Exists(path))using(var stream=File.OpenRead(path)){
+                    if(stream.Length==portrait.Length){
+                        var original=new BinaryReader(stream).ReadBytes(portrait.Length);
+                        if(original.Length==portrait.Length)Buffer.BlockCopy(original,0,portrait,0,portrait.Length);
+                    }
+                }
+                portraitKey=0;
+                scene.UiTexture(scene.UiMaterialTexture(portraitMaterial)).Revision++;
+                return;
+            }
             if(country>0){
                 int group=state<2?0:state==2?1:state<5?2:3;
                 int key=country*4+group;

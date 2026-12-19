@@ -68,6 +68,8 @@ class SpreadPackaging(TestCase):
         manifest=package.manifest(base)
         header=package.header(base,manifest)
         self.asset.write_bytes(sprite_bytes())
+        portrait=self.stage/'sce_sys'/package.WORLD_PORTRAIT
+        portrait.write_bytes(bytes(80*80*4))
         self.assertEqual(package.content(self.stage),base)
         self.assertEqual(package.manifest(package.content(self.stage)),manifest)
         (self.root/'cc_data_list.h').write_text(header)
@@ -76,10 +78,12 @@ class SpreadPackaging(TestCase):
             package.package(self.stage,self.root,vpk,data)
         with zipfile.ZipFile(vpk) as archive:
             self.assertEqual(archive.read(package.SPREAD_DOTS), self.asset.read_bytes())
+            self.assertEqual(archive.read(package.WORLD_PORTRAIT), portrait.read_bytes())
         with zipfile.ZipFile(data) as archive:
             self.assertEqual(archive.read('Evolved/files.sha256'),manifest)
             self.assertEqual(archive.read('Evolved/Content/pack.id'),package.pack_id(manifest))
             self.assertNotIn('Evolved/Content/'+package.SPREAD_DOTS,archive.namelist())
+            self.assertNotIn('Evolved/Content/'+package.WORLD_PORTRAIT,archive.namelist())
 
     def test_open_decoder_requires_separate_app_local_notices(self):
         module=self.stage/package.OPEN_CODEC

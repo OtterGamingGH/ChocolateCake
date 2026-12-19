@@ -30,7 +30,9 @@ fi
 cp "$stage/licenses/"{Radical-LICENSE,stb_truetype.txt,Mono-LICENSE} "$out/licenses/"
 # Keep the locally generated optional map art alongside the launcher, not
 # inside the shared external data package.
-if [[ -f "$stage/sce_sys/media/spread-dots.bin" ]]; then
-    install -D -m 0644 "$stage/sce_sys/media/spread-dots.bin" "$out/media/spread-dots.bin"
-fi
+for media in spread-dots.bin world-portrait.rgba; do
+    if [[ -f "$stage/sce_sys/media/$media" ]]; then
+        install -D -m 0644 "$stage/sce_sys/media/$media" "$out/media/$media"
+    fi
+done
 echo "Extract the matching Vita data ZIP under $out/ before running ./run.sh"
