@@ -36,6 +36,15 @@ static class AotPreserve {
                     if(name.Any(ch=>!(char.IsLetterOrDigit(ch)||ch=='.'||ch=='_')))
                         throw new InvalidDataException("Unexpected XML attribute name");
                     xmlAttributes.Add(name);
+                    // Attribute names and their constructor bodies are retained
+                    // independently by the .NET reference emitter. The AOT
+                    // SDK resolves System.Xml's forwarded types in Private.Xml.
+                    roots.Add("[System.Private.Xml]"+name+"::.ctor");
+                    foreach(var property in a.Properties){
+                        if(property.Name.Any(ch=>!(char.IsLetterOrDigit(ch)||ch=='_')))
+                            throw new InvalidDataException("Unexpected XML attribute property");
+                        roots.Add("[System.Private.Xml]"+name+"::set_"+property.Name);
+                    }
                 }
                 VisitTypes(a,visit);
             };

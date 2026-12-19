@@ -102,5 +102,9 @@ runtime-only field despite its type name being listed in metadata. The
 AOT staging tool now also generates a private metadata anchor for the seven
 XML attributes declared on the schema. The emitted compiler metadata now
 contains the ignored field's attribute factory and the original XML root's
-attribute; no data or game rule is patched around the serializer. A linked
-campaign retest is still required.
+attribute. That intermediate Linux build still stopped on a missing
+`XmlArrayAttribute` constructor body. The next stage also roots the seven
+declared attribute constructors and the setters used in their named
+arguments; emitted factories now call the retained constructors directly.
+No data or game rule is patched around the serializer. A linked campaign
+retest is still required.
