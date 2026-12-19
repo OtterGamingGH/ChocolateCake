@@ -27,17 +27,20 @@ ROUTES = {
 }
 
 
-def run(package, output, label, budget, trial):
+def run(package, output, label, budget, trial, policy, lossless_la):
     trace, marker = ROUTES[label]
-    work = output/f'{label}-{budget}-{trial}'
+    work = output/f'{label}-{policy}-{budget}-{trial}'
     work.mkdir()
     capture = trial == 0
     env = dict(os.environ, LP_NUM_THREADS='2', CC_NGUI_TEXTURE_MIB=str(budget),
                MESA_SHADER_CACHE_DIR=str(output/'shader-cache'))
     for key in ('CC_NGUI_DIRTY_ONLY', 'CC_AOT_PLAYER', 'CC_DIRECT_UI',
                 'CC_DIRECT_NGUI_GEOMETRY', 'CC_LINEAR_NGUI_TEXTURE_LOOKUP',
-                'CC_PROFILE_NO_CAPTURES', 'CC_TRACE_WAIT', 'CC_TRACE_WINS'):
+                'CC_PROFILE_NO_CAPTURES', 'CC_TRACE_WAIT', 'CC_TRACE_WINS',
+                'CC_NGUI_LOSSLESS_LA'):
         env.pop(key, None)
+    if lossless_la:
+        env['CC_NGUI_LOSSLESS_LA'] = '1'
     if not capture:
         env['CC_PROFILE_NO_CAPTURES'] = '1'
     cpu_start = resource.getrusage(resource.RUSAGE_CHILDREN)
@@ -63,7 +66,7 @@ def run(package, output, label, budget, trial):
         frames = {f.name: hashlib.sha256(f.read_bytes()).digest() for f in profile.glob('menu-*.ppm')}
         if not frames:
             raise RuntimeError(f'{work.name}: missing framebuffer captures')
-    measurement = dict(route=label, budget_mib=budget, trial=trial, counters=counters,
+    measurement = dict(route=label, budget_mib=budget, policy=policy, trial=trial, counters=counters,
                        frames=len(frames), seconds=round(elapsed,4),
                        cpu_seconds=round(cpu_end.ru_utime+cpu_end.ru_stime-
                                          cpu_start.ru_utime-cpu_start.ru_stime,4))
@@ -75,33 +78,37 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('package', type=Path)
     parser.add_argument('output', type=Path, help='new report directory')
-    parser.add_argument('--budgets', type=int, nargs=2, default=(13,16), metavar=('BASE', 'TEST'))
+    parser.add_argument('--budgets', type=int, nargs=2, metavar=('BASE', 'TEST'))
+    parser.add_argument('--lossless-la', action='store_true',
+                        help='toggle lossless LA only, at a constant cache budget')
     parser.add_argument('--repeat', type=int, default=2, help='warm timing pairs after capture pair')
     parser.add_argument('--route', action='append', choices=tuple(ROUTES))
     args = parser.parse_args()
-    base,test = args.budgets
-    if base==test or not all(8 <= n <= 16 for n in args.budgets) or not 1 <= args.repeat <= 15:
-        parser.error('choose two different budgets from 8–16 MiB and 1–15 timing pairs')
+    base,test = args.budgets or ((13,13) if args.lossless_la else (13,16))
+    if args.lossless_la != (base==test) or not all(8 <= n <= 16 for n in (base,test)) or not 1 <= args.repeat <= 15:
+        parser.error('choose valid 8–16 MiB budgets (equal only for --lossless-la) and 1–15 timing pairs')
     package = args.package.resolve()
     output = args.output.resolve()
     output.mkdir()
+    modes = {'baseline':base, 'candidate':test}
     for route in dict.fromkeys(args.route or ROUTES):
-        timings = {base:[],test:[]}
+        timings = {name:[] for name in modes}
         for trial in range(args.repeat+1):
-            order = (base,test) if trial%2==0 else (test,base)
-            obs = {n:run(package,output,route,n,trial) for n in order}
+            order = tuple(modes) if trial%2==0 else tuple(reversed(modes))
+            obs = {name:run(package,output,route,modes[name],trial,name,args.lossless_la and name=='candidate')
+                   for name in order}
             if trial:
-                for n,(_,r) in obs.items():
-                    timings[n].append(r['cpu_seconds'])
+                for name,(_,r) in obs.items():
+                    timings[name].append(r['cpu_seconds'])
                 continue
-            left,right = [obs[b][0] for b in (base,test)]
+            left,right = [obs[name][0] for name in modes]
             exact = sum(left[k] == right[k] for k in left.keys() & right.keys())
             print(json.dumps(dict(route=route, exact_frames=exact,
                                   total_frames=max(len(left),len(right)), identical=left==right)),flush=True)
             if left!=right:
                 raise SystemExit(f'{route}: the visible output changed')
         print(json.dumps(dict(route=route, median_cpu_seconds={
-            n:statistics.median(s) for n,s in timings.items()})),flush=True)
+            name:statistics.median(s) for name,s in timings.items()})),flush=True)
 
 
 if __name__ == '__main__':

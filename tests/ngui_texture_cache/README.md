@@ -126,3 +126,53 @@ The peak cached-payload counter can approach 16 MiB in this configuration;
 it is not total GPU or process memory. The upload result isolates
 texture churn, not Vita frame rate or stable hardware headroom, and it
 is not a reason to raise the shipping default by itself.
+
+## Lossless font-page experiment at the original 13 MiB limit
+
+The capacity sweep also showed why some Settings, Help and Scenarios
+traces churn. Three 1024×1024 RGBA controller pages already use 12 MiB;
+fonts and other state push the live set beyond 13 MiB. On a smaller
+sweep, 14 MiB removed most of this churn in those menus. Cropping empty
+bottom rows locally also lowered upload traffic, but changed normalized
+UVs and failed exact output (54/278 identical captures), so no cropped
+data ships.
+
+The opt-in alternative keeps the texture dimensions and exact texels.
+An eligible dynamically revised 256×256 page must have R=G=B for **every**
+pixel, including transparent padding. Store the original (L,A) pair in
+uncompressed luminance-alpha instead of repeating L in all three RGB
+channels. Colored or unsupported pages use the original RGBA path.
+Blend, filtering, painter order, geometry, and previews are unchanged.
+The cache cap stays 13 MiB; conversion uses a bounded 128 KiB scratch
+buffer. This is not a claim about total memory or physical Vita timings.
+
+- Linux diagnostic: `CC_NGUI_LOSSLESS_LA=1`.
+- Vita AOT diagnostic: `-DCC_NGUI_LOSSLESS_LA=ON -DCC_NGUI_TEXTURE_MIB=13`.
+  The build default is OFF. The stock pinned vitaGL path uses A8L8 and
+  checks the returned descriptor/backing before retaining it.
+
+```sh
+python3 tests/ngui_texture_cache/test_lossless_la.py
+python3 tests/ngui_texture_cache/menu_sweep.py /path/to/profiled-package \
+  /path/to/new-results --lossless-la --budgets 13 13
+```
+
+Ten real Linux AOT menu routes matched all 275 captured frames with
+the format switched off/on at the same cache capacity. Classic Save
+and Load pane samples also matched. Full live gameplay frame differences
+also occurred in baseline-vs-baseline, so no whole-map pixel identity
+is claimed.
+
+Five alternating warm pairs on the same profiled Linux executable and
+trace showed:
+
+| Route | Median elapsed, RGBA → LA | Uploaded MB, RGBA → LA |
+| --- | ---: | ---: |
+| Graphics Settings changes | 1.775 → 1.130 s | 968.32 → 16.08 |
+| Official Scenarios browsing | 1.367 → 1.018 s | 507.04 → 27.08 |
+| Help and Guide | 0.867 → 0.768 s | 108.41 → 16.79 |
+| Settings tabs | 0.766 → 0.667 s | 124.48 → 16.08 |
+
+The Graphics and Scenarios routes got faster in all five pairs, without
+a reduction in steady draw counts. The shorter controls were noisier.
+These are route times including startup, not whole-game or Vita FPS.
