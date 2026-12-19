@@ -58,6 +58,17 @@ namespace ChocolateCake {
         public IList<BonusIcon> Bonuses {get{return game.ActiveBonusIcons;}}
         public IList<Vehicle> Vehicles {get{return travel;}}
         public int Arrivals {get;private set;}
+        public event Action<long,string> NecroaDisplay;
+        internal void ShowNecroaDisplay(long amount,Vector3 position){
+            var display=NecroaDisplay;
+            if(display==null||amount<=0)return;
+            string closest=null;float nearest=float.PositiveInfinity;
+            foreach(var pair in views){
+                float distance=(pair.Value.transform.position-position).sqrMagnitude;
+                if(distance<nearest){nearest=distance;closest=pair.Key;}
+            }
+            if(closest!=null)display(amount,closest);
+        }
 
         public string LatestNews {get;internal set;}
         public readonly Queue<string[]> Alerts=new Queue<string[]>();
@@ -212,7 +223,11 @@ namespace ChocolateCake {
                 break;
             case EAbilityType.raise_priority:if(!game.UseRaisePriority(view,Disease))return "Unavailable here";break;
             case EAbilityType.economic_support:if(!game.UseEconomicSupport(view,Disease))return "Unavailable here";break;
-            case EAbilityType.reanimate:if(target.deadPopulation==0)return "No dead population here";game.Reanimate(target,Disease);break;
+            case EAbilityType.reanimate:
+                if(target.deadPopulation==0)return "No dead population here";
+                var raised=game.Reanimate(target,Disease);
+                if(raised>0)NecroaDisplay?.Invoke(raised,target.id);
+                break;
             case EAbilityType.create_colony:
                 if(target.hasApeColony || local.apeInfectedPopulation==0)return "Requires intelligent apes and space for a colony";
                 game.CreateApeColony(target,Disease,point);break;
@@ -379,6 +394,12 @@ namespace ChocolateCake {
         [Bind(typeof(Analytics),"Event")] public static void ScreenEvent(string name,bool report) {}
         [Bind(typeof(Analytics),"Event")] public static void TextEvent(string name,string value,bool report) {}
         [Bind(typeof(Analytics),"Event")] public static void NumberEvent(string name,int value,bool report) {}
+        // Original arrivals report their result before recycling the vehicle.
+        // Its Unity world-label pool/camera are not instantiated in the port.
+        [Bind(typeof(CInterfaceManager),"SetNecroaDisplay")]
+        public static void NecroaCount(CInterfaceManager self,long amount,Vector3 position) {
+            ClassicSession.Current?.ShowNecroaDisplay(amount,position);
+        }
         [Bind(typeof(CInterfaceManager),"SetupGameHUD")] public static void Setup(CInterfaceManager self,bool replay) {}
         [Bind(typeof(CInterfaceManager),"SetSpeedState")] public static void Speed(CInterfaceManager self,int speed,int theme,int value) {}
         [Bind(typeof(IGame),"CheckCureAnimation")] public static void CureAnimation(IGame self) {}

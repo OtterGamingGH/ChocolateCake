@@ -41,6 +41,8 @@ sealed partial class CampaignView : IDisposable {
     readonly List<BonusIcon> stale=new List<BonusIcon>();
     Country fromCountry; EAbilityType pendingAction; bool trojan;
     readonly List<Burst> bursts=new List<Burst>();
+    readonly List<NecroaCount> necroaCounts=new List<NecroaCount>();
+    struct NecroaCount { internal int Country; internal long Amount; internal float Started; }
     struct Burst{internal Vector2 point;internal int type;internal float time;internal bool expired;}
     bool IsCure {get{return mode==IGame.GameType.Cure;}}
     Screen screen;
@@ -87,6 +89,12 @@ sealed partial class CampaignView : IDisposable {
                 names[id]=Local(country.name);
                 indices.Add(country,id);
             }
+            session.NecroaDisplay+=(amount,key)=>{
+                int id=Array.IndexOf(keys,key)+1;
+                if(id<=0)return;
+                if(necroaCounts.Count==16)necroaCounts.RemoveAt(0);
+                necroaCounts.Add(new NecroaCount{Country=id,Amount=amount,Started=Time.time});
+            };
         } catch {
             if(flow!=null)flow.Close();
             session.Dispose();
@@ -528,7 +536,9 @@ sealed partial class CampaignView : IDisposable {
         } else if(!dirty && screen!=Screen.Map)return;
         // Reuse only the UI surface. Vehicles, cloud flow and bubbles are
         // rendered into the main framebuffer on each scheduled draw.
-        bool stable=screen==Screen.Map && !session.Disease.isXenolithType && !Alert && mode!=IGame.GameType.Tutorial;
+        // Do not bake a moving/fading feedback label into the retained HUD.
+        bool stable=screen==Screen.Map && necroaCounts.Count==0 && !session.Disease.isXenolithType &&
+            !Alert && mode!=IGame.GameType.Tutorial;
         bool reuse=stable && mapLayer && !dirty && previousDay==day &&
             recordedPoints==session.Disease.evoPoints && recordedSpeed==session.Speed && recordedNews==session.LatestNews;
         mapLayer=false;
@@ -613,6 +623,7 @@ sealed partial class CampaignView : IDisposable {
                 hud.Icon("xenolith_meteorite",460+dx*scale+130*(1-t),252+dy*scale*(float)Math.Cos(.10f+(zoom-1)*.16f)-225*(1-t),40);
             }
         }
+        DrawNecroaCounts();
         if(HasActions()){hud.Panel(772,92,181,32,false,IsCure);hud.Text("Country actions",780,99,165,15);}
         if(selected>0 && !IsCure && !xeno && HasActions()){
             Country c=countries[selected];var ld=disease.GetLocalDisease(c);
@@ -629,6 +640,24 @@ sealed partial class CampaignView : IDisposable {
             hud.OriginalPopup(a);
         }
 
+    }
+
+    void DrawNecroaCounts(){
+        if(necroaCounts.Count==0)return;
+        for(int i=necroaCounts.Count-1;i>=0;i--)
+            if(Time.time-necroaCounts[i].Started>=1.5f)necroaCounts.RemoveAt(i);
+        if(screen!=Screen.Map || Alert)return;
+        byte opacity=hud.Opacity;
+        foreach(var count in necroaCounts){
+            var center=centers[count.Country];
+            float dx=center.x+20-cameraX,dy=center.y+114-cameraY;
+            float scale=zoom/(1-(.000055f+(zoom-1)*.00020f)*dy);
+            float age=Time.time-count.Started;
+            int x=(int)(480+dx*scale),y=(int)(272+dy*scale*(float)Math.Cos(.10f+(zoom-1)*.16f)-age*24);
+            hud.Opacity=(byte)(opacity*Mathf.Clamp01((1.5f-age)*2f));
+            hud.Center(count.Amount.ToString(),x-54,y,108,16,1);
+        }
+        hud.Opacity=opacity;
     }
 
     void DrawEvolution() {
