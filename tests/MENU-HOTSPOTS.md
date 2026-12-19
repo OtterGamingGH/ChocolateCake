@@ -84,3 +84,26 @@ fallback: all 11 captured Title/Single Player frames matched the old
 renderer when both had the same unavailable original background.
 The normal native Vita3K candidate reached the original title and
 matched the prior 960×544 title exactly.
+
+## Picker fix acceptance
+
+The Vita and external Linux renderer now retains the two most recent
+specimen assets rather than rendered frames. CPU storage sizes come from
+the validated vertex and index counts; the cache has at most two 1 MiB
+GPU relief textures. Texture and geometry are not published in the cache
+until the load and allocation succeed. A memory-pressure retry can drop
+the prior slot. The original lighting and animation still render on each
+ordinary frame. The desktop custom shader path retains one entry.
+
+The real Linux AOT replay against the background-only build matched all
+168 captures across Classic and Cure alternating focus, Classic and
+Special three-choice eviction, and the 2D Guide control. For 150
+alternating focus inputs, Classic and Cure both went from 151 loads
+(including initial entry) to two. The three-choice Classic stress went
+from 101 to 52 loads. CPU timings varied; this establishes eliminated
+loads, not a whole-route frame-rate or physical-Vita gain.
+
+```sh
+python3 tests/test_picker_asset_cache.py
+python3 tests/menu_hotspots_compare.py --picker /background-fix/package /both-fixes/package /new/picker-results
+```

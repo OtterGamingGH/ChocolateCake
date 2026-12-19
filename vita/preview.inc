@@ -1,27 +1,36 @@
 // Tangent-space render of the original DiseaseCamera front meshes.
 typedef struct {float x,y,z,nx,ny,nz,u,v,tx,ty,tz,tw;} specimen_vertex;
 typedef struct {float x,y,z,u,v;unsigned char rgba[4];} shaded_vertex;
-static struct {
-    int key;float mat[14];
-    unsigned n,count;
-    specimen_vertex input[16384];
-    shaded_vertex view[16384];
-    unsigned short indices[96000];
-} specimen;
-static GLuint relief;
-// The 01.18 Vita dump faults in glLinkProgram, before a link status
-// can be queried. Use the same interleaved path in the external Linux probe.
+// The CPU renderer runs on Vita and the external Linux probe. Retain the
+// current and previous assets, not frames: rotation, tint and geometry math
+// still run normally every draw. At most two 1 MiB reliefs remain live.
 #if defined(__vita__) || defined(CC_EXTERNAL_DATA)
 #define CC_PREVIEW_CPU
+enum { PREVIEW_SLOTS=2 };
 #else
+enum { PREVIEW_SLOTS=1 };
+#endif
+typedef struct {
+    int key;
+    float mat[14];
+    unsigned n,count;
+    specimen_vertex *input;
+    unsigned short *indices;
+    GLuint relief;
+} specimen_asset;
+static specimen_asset specimen_cache[PREVIEW_SLOTS];
+static unsigned specimen_slot;
+#define specimen (specimen_cache[specimen_slot])
+static shaded_vertex specimen_view[16384];
+#ifndef CC_PREVIEW_CPU
 #include "specimen_shader.inc"
 #endif
 // Bake the tangent-space texture into the rotating mesh once per selection.
 // Reuse tx for local surface detail once the tangent has been consumed.
-static void sample_normals(int key,const unsigned char *map){
+static void sample_normals(specimen_asset *asset,int key,const unsigned char *map){
     const float strength=(key==11?.34f:.66f)/127.5f;
-    for(unsigned i=0;i<specimen.n;i++){
-        specimen_vertex *p=specimen.input+i;
+    for(unsigned i=0;i<asset->n;i++){
+        specimen_vertex *p=asset->input+i;
         // Bilinear sample at texel centers with the material's repeat wrap.
         float x=p->u*512-.5f,y=p->v*512-.5f;
         int ix=(int)floorf(x),iy=(int)floorf(y);
@@ -40,30 +49,52 @@ static void sample_normals(int key,const unsigned char *map){
         float inv=1.f/sqrtf(fmaxf(.0001f,nx*nx+ny*ny+nz*nz));
         p->nx=nx*inv;p->ny=ny*inv;p->nz=nz*inv;
         p->tx=key>=11?.5f+tex[2]/255.f:1.f;
-        specimen.view[i].u=p->u;specimen.view[i].v=p->v;
     }
 }
 
-static int specimen_load(int key){
-    if(relief && specimen.key==key)return 1;
-    specimen.key=-1;
+static void specimen_drop(specimen_asset *asset){
+    if(asset->relief)glDeleteTextures(1,&asset->relief);
+    free(asset->input);free(asset->indices);memset(asset,0,sizeof(*asset));
+}
+
+static int specimen_has_relief(void){
+#ifdef __vita__
+    return vglGetTexDataPointer(GL_TEXTURE_2D)!=NULL;
+#else
+    GLint width=0,height=0;
+    glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&width);
+    glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_HEIGHT,&height);
+    return width==512 && height==512;
+#endif
+}
+
+// Return -1 for allocation pressure and zero for bad or absent data.
+// Do not publish a slot until all bytes and texture backing are verified.
+static int specimen_read(specimen_asset *asset,int key){
     char path[80];
     snprintf(path,sizeof(path),CC_FRONTEND "/preview%d.bin",key);
     FILE *f=fopen(path,"rb");
     if(!f)return 0;
-    int ok=fread(&specimen.n,4,1,f)==1 && fread(&specimen.count,4,1,f)==1 &&
-        specimen.n>0 && specimen.n<=16384 && specimen.count<=96000 && !(specimen.count%3) &&
-        fread(specimen.input,sizeof(specimen_vertex),specimen.n,f)==specimen.n &&
-        fread(specimen.indices,2,specimen.count,f)==specimen.count;
-    unsigned char *tex=malloc(512*512*4);
-    if(!tex || !ok || fread(tex,1,512*512,f)!=512*512){free(tex);fclose(f);return 0;}
+    int result=0;
+    unsigned char *tex=NULL;
+    if(fread(&asset->n,4,1,f)!=1 || fread(&asset->count,4,1,f)!=1 ||
+       !asset->n || asset->n>16384 || !asset->count || asset->count>96000 || asset->count%3)goto done;
+    asset->input=malloc(sizeof(specimen_vertex)*asset->n);
+    asset->indices=malloc(sizeof(unsigned short)*asset->count);
+    tex=malloc(512*512*4);
+    if(!tex||!asset->input||!asset->indices){result=-1;goto done;}
+    if(fread(asset->input,sizeof(specimen_vertex),asset->n,f)!=asset->n ||
+       fread(asset->indices,sizeof(unsigned short),asset->count,f)!=asset->count ||
+       fread(tex,1,512*512,f)!=512*512)goto done;
+    for(unsigned i=0;i<asset->count;i++)if(asset->indices[i]>=asset->n)goto done;
     for(int i=512*512-1;i>=0;i--){
         unsigned char l=tex[i];tex[4*i]=tex[4*i+1]=tex[4*i+2]=l;tex[4*i+3]=255;
     }
-    if(!relief)glGenTextures(1,&relief);
-    upload(relief,512,512,tex,GL_REPEAT);
-    if(fread(tex,3,512*512,f)!=512*512 || fread(specimen.mat,4,14,f)!=14){free(tex);fclose(f);return 0;}
-    fclose(f);
+    glGenTextures(1,&asset->relief);
+    if(!asset->relief){result=-1;goto done;}
+    upload(asset->relief,512,512,tex,GL_REPEAT);
+    if(!specimen_has_relief()){result=-1;goto done;}
+    if(fread(tex,3,512*512,f)!=512*512 || fread(asset->mat,4,14,f)!=14)goto done;
 #ifndef CC_PREVIEW_CPU
     init_specimen_shader();
     if(specimen_program){
@@ -74,14 +105,39 @@ static int specimen_load(int key){
         upload(normal_tex,512,512,tex,GL_REPEAT);
     }else
 #endif
-    sample_normals(key,tex);
-    free(tex);
-    for(unsigned i=0;i<specimen.count;i++)if(specimen.indices[i]>=specimen.n)return 0;
-    char message[144];
-    snprintf(message,sizeof(message),"Preview model=%d material=%s vertices=%u triangles=%u rim=%.3f spec=%.2f",key,
-        key==11?"Crystal":"Rim Bumpmapped",specimen.n,specimen.count/3,specimen.mat[9],specimen.mat[13]);
-    cc_status(message);
-    specimen.key=key;
+    sample_normals(asset,key,tex);
+    asset->key=key;
+    result=1;
+done:
+    free(tex);fclose(f);
+    if(result!=1)specimen_drop(asset);
+    return result;
+}
+
+static int specimen_load(int key){
+    if(specimen.relief && specimen.key==key)return 1;
+    const unsigned next=(specimen_slot+1)%PREVIEW_SLOTS;
+    specimen_asset *asset=&specimen_cache[next];
+    if(!asset->relief || asset->key!=key){
+        specimen_drop(asset);
+        int result=specimen_read(asset,key);
+        if(result<0 && next!=specimen_slot && specimen.relief){
+            // Preserve a path forward on tight devices: drop the old
+            // selection and retry with a one-entry working set.
+            specimen_drop(&specimen);
+            result=specimen_read(asset,key);
+        }
+        if(result!=1)return 0;
+        char message[144];
+        snprintf(message,sizeof(message),"Preview model=%d material=%s vertices=%u triangles=%u rim=%.3f spec=%.2f",key,
+            key==11?"Crystal":"Rim Bumpmapped",asset->n,asset->count/3,asset->mat[9],asset->mat[13]);
+        cc_status(message);
+    }
+    specimen_slot=next;
+    for(unsigned i=0;i<specimen.n;i++){
+        specimen_view[i].u=specimen.input[i].u;
+        specimen_view[i].v=specimen.input[i].v;
+    }
     return 1;
 }
 static void specimen_draw(int k,float cx,float cy,float radius,float phase,float light,int blue){
@@ -107,7 +163,7 @@ static void specimen_draw(int k,float cx,float cy,float radius,float phase,float
     }
     for(unsigned i=0;i<specimen.n;i++){
         specimen_vertex p=specimen.input[i];
-        shaded_vertex *q=specimen.view+i;
+        shaded_vertex *q=specimen_view+i;
         if(k==3)p.y+=.21f*sinf(p.x*5+cc_time);
         float x=p.x*c+p.z*s,z=p.z*c-p.x*s;
         q->x=cx+radius*(x*u-p.y*v);
@@ -125,9 +181,9 @@ static void specimen_draw(int k,float cx,float cy,float radius,float phase,float
         }
         q->rgba[3]=255;
     }
-    glVertexPointer(3,GL_FLOAT,sizeof(shaded_vertex),&specimen.view[0].x);
-    glTexCoordPointer(2,GL_FLOAT,sizeof(shaded_vertex),&specimen.view[0].u);
-    glColorPointer(4,GL_UNSIGNED_BYTE,sizeof(shaded_vertex),specimen.view[0].rgba);
+    glVertexPointer(3,GL_FLOAT,sizeof(shaded_vertex),&specimen_view[0].x);
+    glTexCoordPointer(2,GL_FLOAT,sizeof(shaded_vertex),&specimen_view[0].u);
+    glColorPointer(4,GL_UNSIGNED_BYTE,sizeof(shaded_vertex),specimen_view[0].rgba);
     cc_profile_draw();glDrawElements(GL_TRIANGLES,specimen.count,GL_UNSIGNED_SHORT,specimen.indices);
 }
 static void specimen_panel(int k,int blue,int overview){
@@ -156,7 +212,7 @@ static void specimen_panel(int k,int blue,int overview){
         cc_profile_draw();glDrawArrays(GL_QUADS,0,4);
     }
     if(specimen_load(k)){
-        glBindTexture(GL_TEXTURE_2D,relief);
+        glBindTexture(GL_TEXTURE_2D,specimen.relief);
         glEnable(GL_DEPTH_TEST);glDepthFunc(GL_LEQUAL);
         specimen_draw(k,overview?321:480,overview?251:272,(overview?.74f:1.f)*(k==2?140:125),.36f,k<7?.56f:.86f,blue);
         glDisable(GL_DEPTH_TEST);glDisableClientState(GL_COLOR_ARRAY);

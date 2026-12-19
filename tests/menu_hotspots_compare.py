@@ -18,10 +18,20 @@ FRONT = {
 }
 
 
-def compare(packages, output, cases):
+PICKER = {
+    'classic': ('CC'+'DU'*15+'BB', 'Picker Plague'),
+    'cure': ('CDDC'+'DU'*15+'BB', 'Picker Cure'),
+    'classic-eviction': ('CC'+'DDUU'*8+'BB', 'Picker Plague'),
+    'special-eviction': ('CX'+'DDUU'*8+'BB', 'Picker Special'),
+    'guide': ('DDDDCDC'+'D'*10+'BBDU', 'Screen Guide'),
+}
+
+
+def compare(packages, output, cases, picker=False):
     output.mkdir()
     for name, (trace, marker) in cases.items():
         by_mode = {}
+        loads = {}
         for mode, package in packages.items():
             work = output/f'{name}-{mode}'
             work.mkdir()
@@ -41,10 +51,14 @@ def compare(packages, output, cases):
             pixels = {f.name: hashlib.sha256(f.read_bytes()).digest()
                       for f in work.glob('evolved-check.*/menu-*.ppm')}
             by_mode[mode] = pixels
+            loads[mode] = sum(x.startswith("Preview model=") for x in log.splitlines())
         base, test = by_mode['baseline'], by_mode['candidate']
         if not base or base != test:
             raise RuntimeError(f'{name}: visible capture sequence or pixels changed')
-        print(json.dumps({'route': name, 'exact_frames': len(base)}), flush=True)
+        if picker and name in ('classic', 'cure'):
+            if loads['baseline'] < 20 or loads['candidate'] != 2:
+                raise RuntimeError(f'{name}: failed to exercise repeat loads and two-entry reuse: {loads}')
+        print(json.dumps({'route': name, 'exact_frames': len(base), 'asset_loads': loads}), flush=True)
 
 
 def main():
@@ -52,12 +66,13 @@ def main():
     parser.add_argument('baseline', type=Path)
     parser.add_argument('candidate', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--picker', action='store_true', help='compare the ordered background fix against the additional picker fix')
     args = parser.parse_args()
     packages = {'baseline': args.baseline.resolve(), 'candidate': args.candidate.resolve()}
     manifests = [(p/'Evolved/files.sha256').read_bytes() for p in packages.values()]
     if manifests[0] != manifests[1]:
         parser.error('both packages must have the same data manifest')
-    compare(packages, args.output.resolve(), FRONT)
+    compare(packages, args.output.resolve(), PICKER if args.picker else FRONT, args.picker)
 
 
 if __name__ == '__main__':
