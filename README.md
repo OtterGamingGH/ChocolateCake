@@ -29,12 +29,14 @@ Keep staged game files, saves, and build outputs outside the source tree.
 - [Historical implementation notes](REFERENCE-01.24.md)
 - [Physical Vita test checklist](HARDWARE.md)
 
-## Updating an existing data pack
+## Installing or updating game data
 
-[CakePatch](tools/cakepatch/) applies compatible release overlays to a verified
-copy of an existing external `Evolved` folder. Its Windows and Linux executables
-don't require Python. It does not install a VPK, build first-time game data, or
-modify the existing pack or saves.
+[CakePatch](tools/cakepatch/) makes a complete `Evolved` folder from a
+matching, locally owned PC installation, or applies a release overlay
+to an existing pack. Original-PC extraction uses the local builder tools
+(WSL on Windows); updating or packaging a cooked stage is native and needs
+no Python. Use a launcher built for the generated pack ID. CakePatch
+does not install a VPK or modify existing packs or saves.
 
 ## Focused regression tests
 

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import UnityPy
-import fmod_toolkit
+from offline_fsb import first_subsound_wav
 from PIL import Image
 from UnityPy.helpers.MeshHelper import MeshHandler
 from world import matrix
@@ -75,7 +75,7 @@ def title_background(assets, dest):
     rgb=np.array(base,dtype=np.float32);y=(544-image.height)//2;x=(960-image.width)//2
     rgb[y:y+image.height,x:x+image.width,:3]+=np.array(image.getchannel('A'),dtype=np.float32)[:,:,None]/255.*np.array([201,15,51])
     base=Image.fromarray(np.minimum(255,rgb).astype('uint8'))
-    with gzip.open(dest/'title.gz','wb',compresslevel=3) as out:
+    with gzip.GzipFile(dest/'title.gz','wb',compresslevel=3,mtime=0) as out:
         out.write(base.tobytes())
 
 
@@ -117,7 +117,7 @@ def export(data, stage):
             uv = np.asarray(mesh.m_UV0)[:,:2]*[slot.m_Scale.x,slot.m_Scale.y]+[slot.m_Offset.x,slot.m_Offset.y]
             vertices = np.column_stack((xy,pos[:,2]*scale,uv))[np.asarray(indices).reshape(-1)].astype('<f4')
             batches.append((textures[tex.path_id][0],country,vertices))
-    with gzip.open(dest/'world.gz','wb',compresslevel=3) as out:
+    with gzip.GzipFile(dest/'world.gz','wb',compresslevel=3,mtime=0) as out:
         out.write(struct.pack('<4sII',b'CCM1',len(textures),len(batches)))
         for _,im in textures.values():
             out.write(struct.pack('<II',*im.size)); out.write(im.tobytes())
@@ -140,7 +140,7 @@ def export_audio(data, archive, dest):
             encoded = source.read(ref.m_Size)
         if len(encoded) != ref.m_Size:
             raise ValueError(f'Truncated audio data for {name}')
-        wav = next(iter(fmod_toolkit.raw_to_wav(encoded, name, clip.m_Channels, clip.m_Frequency).values()))
+        wav = first_subsound_wav(encoded, name, clip.m_Channels, clip.m_Frequency)
         run = subprocess.run(['ffmpeg','-loglevel','error','-i','pipe:0','-ar','48000','-ac','2',
                               '-f','s16le','pipe:1'],input=wav,stdout=subprocess.PIPE,check=True)
         return np.frombuffer(run.stdout,dtype='<i2')

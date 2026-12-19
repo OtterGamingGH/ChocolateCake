@@ -10,7 +10,7 @@ from UnityPy.helpers.MeshHelper import MeshHandler
 
 def export(data, target):
     objects = UnityPy.load(str(data/'sharedassets0.assets')).assets[0].objects
-    with gzip.open(target,'wb',compresslevel=3) as out:
+    with gzip.GzipFile(target,'wb',compresslevel=3,mtime=0) as out:
         material_id = None
         for name in ('Plane_01_LP(opt)', 'Boat_Mesh(opt)'):
             obj = next(r.read() for r in objects.values() if r.type.name=='GameObject' and r.peek_name()==name)

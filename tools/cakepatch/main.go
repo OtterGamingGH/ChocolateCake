@@ -1,4 +1,4 @@
-// CakePatch applies an existing ChocolateCake external-pack overlay to a fresh copy.
+// CakePatch prepares verified first installs and applies existing data overlays.
 package main
 
 import (
@@ -400,6 +400,10 @@ func apply(baseDir, overlay, output, from, to string) (int, error) {
 }
 
 func run(args []string, out, errOut io.Writer) int {
+	if len(args) > 0 && (args[0] == "first-install" || args[0] == "pack-stage") {
+		return runInstall(args[0], args[1:], out, errOut)
+	}
+
 	flags := flag.NewFlagSet("CakePatch", flag.ContinueOnError)
 	flags.SetOutput(errOut)
 	base := flags.String("base", "", "path to the existing extracted Evolved folder (read-only)")
@@ -408,7 +412,7 @@ func run(args []string, out, errOut io.Writer) int {
 	from := flags.String("from", "", "base pack SHA-256 from the release notes")
 	to := flags.String("to", "", "target pack SHA-256 from the release notes")
 	flags.Usage = func() {
-		fmt.Fprintln(errOut, "CakePatch: apply a ChocolateCake data overlay to a fresh, verified copy.\n\nUsage: CakePatch --base Evolved --overlay update.zip --out updated --from SHA256 --to SHA256")
+		fmt.Fprintln(errOut, "CakePatch: apply a ChocolateCake data overlay to a fresh, verified copy.\n\nUsage: CakePatch --base Evolved --overlay update.zip --out updated --from SHA256 --to SHA256\n       CakePatch first-install --help\n       CakePatch pack-stage --help")
 		flags.PrintDefaults()
 	}
 	if err := flags.Parse(args); err != nil {
