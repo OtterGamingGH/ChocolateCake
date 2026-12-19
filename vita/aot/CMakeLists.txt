@@ -45,8 +45,15 @@ add_executable(cake-aot-vita "${VITA_DIR}/main.c" "${VITA_DIR}/runtime.c" "${VIT
     "${VITA_DIR}/graphics.c" "${VITA_DIR}/audio.c" "${VITA_DIR}/font.c"
     "${common}/debugScreen.c" "${STAGE}/plugin/translated.c"
     "${CAKE_SOURCE}/hybrid/latch.cpp" "${CAKE_SOURCE}/hybrid/input/input.cpp" "${CAKE_SOURCE}/hybrid/core/log.cpp")
+# The game emits the Unix CoreLib PAL ABI even on Vita. Use the platform
+# file/errno adapter and the pinned portable digest shim over real entropy.
+target_sources(cake-aot-vita PRIVATE "${VITA_DIR}/system_native_vita.cpp"
+    "${DN2CPP_ROOT}/runtime/core/intrinsics/dn2cpp_openssl_crypto_digest.cpp")
+# The port compiles its local hybrid input implementation, not Radical's
+# upstream input implementation; declarations must come from the same API.
+target_include_directories(cake-aot-vita BEFORE PRIVATE "${CAKE_SOURCE}/hybrid")
 target_include_directories(cake-aot-vita PRIVATE ${RADICAL_DN2CPP_INCLUDES}
-    "${CMAKE_CURRENT_BINARY_DIR}" "${STAGE}" "${CAKE_SOURCE}/plugin" "${CAKE_SOURCE}/hybrid" "${common}")
+    "${CMAKE_CURRENT_BINARY_DIR}" "${STAGE}" "${CAKE_SOURCE}/plugin" "${common}")
 set_property(TARGET cake-aot-vita PROPERTY CXX_STANDARD 20)
 target_compile_definitions(cake-aot-vita PRIVATE ${RADICAL_DN2CPP_DEFINES}
     CC_AOT=1 "CC_AOT_ENTRY=${entry}" CC_RADICAL=1 CC_REQUIRE_CAPUNLOCKER=0 "CC_PACK_VERSION=\"${pack_version}\"")

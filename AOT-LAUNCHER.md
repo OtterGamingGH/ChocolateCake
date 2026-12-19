@@ -42,7 +42,7 @@ prefixes, supply `CC_AOT_HOST_CPPFLAGS` and `CC_AOT_HOST_LIBS`.
 
 ## Vita
 
-`vita/aot` builds an experimental ELF, not a publishable VPK. It shares the
+`vita/aot` builds an experimental ELF. It shares the
 original data checks, graphics and native input, while bypassing the **Mono
 runtime only**, not the platform shader prerequisite. Test with VitaSDK and
 the usual build libraries from `vita/build.sh`, in a separate build directory:
@@ -53,6 +53,8 @@ cmake -S vita/aot -B /path/to/vita-aot-build -G Ninja \
   -DGENERATED=/path/to/generated -DDN2CPP_ROOT=/path/to/patched-dn2cpp \
   -DDN2CPP_VITA_CMAKE=/path/to/radical/runtime/dn2cpp/dn2cpp_vita.cmake
 cmake --build /path/to/vita-aot-build --parallel 3
+bash vita/aot/package.sh "$PWD" /path/to/vita-aot-build \
+  /path/to/mono-stage /path/to/new-aot-startup-test
 ```
 
 The Linux host smoke ran a synthetic compiled Player through the real SDL
@@ -66,6 +68,14 @@ shader module needed by the fixed-function game is still separate. All 26
 ChocolateCake-specific internal call names in the measured emitted player
 have host registrations; Unity/CoreLib runtime behavior and original menu
 callbacks still need actual boot and gameplay tests.
+
+The full ARM startup-test VPK uses the original `CHOC00001` launcher ID, so
+installing it replaces that bubble. The AOT executable uses a separate
+`ux0:data/ChocolateCake/AOT` save/settings directory while using the original
+matched `ux0:data/Evolved` assets. Vita3K ran the full VPK and accepted the data,
+then stopped at the missing `libshacccg.suprx` screen before graphics or managed
+gameplay. A separate native fixture passed file/errno, known-answer digest,
+and system RNG-call checks. Neither result certifies a playable Vita game.
 
 An opt-in launch-picture compiler and persistent cache is available to either
 runtime. Use `-DCC_OPEN_LAUNCH_INPUTS=/path/to/open-inputs` for the AOT CMake

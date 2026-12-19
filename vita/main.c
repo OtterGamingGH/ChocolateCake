@@ -44,6 +44,8 @@ extern void mono_threads_set_default_stacksize(unsigned int bytes);
 #else
 #include <psp2/kernel/threadmgr.h>
 void *__stack_base__;
+#define CC_AOT_PROFILE_ROOT "ux0:data/ChocolateCake/AOT"
+static const char cc_aot_profile_root[]=CC_AOT_PROFILE_ROOT;
 #endif
 
 static int front_ready,front_down,front_x,front_y,tapped;
@@ -164,6 +166,16 @@ int main(void){
         if(log_fd>=0)sceIoClose(log_fd);
         sceKernelExitProcess(1);return 1;
     }
+#ifdef CC_AOT
+    // Experimental AOT playtests must not replace Mono saves or settings.
+    SceIoStat profile_stat={0};
+    if(sceIoMkdir(cc_aot_profile_root,0777)<0 &&
+       (sceIoGetstat(cc_aot_profile_root,&profile_stat)<0 || (profile_stat.st_mode&SCE_S_IFMT)!=SCE_S_IFDIR)){
+        log_line("AOT profile directory unavailable");
+        if(log_fd>=0)sceIoClose(log_fd);
+        sceKernelExitProcess(1);return 1;
+    }
+#endif
     sceAppUtilInit(&(SceAppUtilInitParam){0},&(SceAppUtilBootParam){0});
     SceCommonDialogConfigParam config;
     sceCommonDialogConfigParamInit(&config);
@@ -193,7 +205,9 @@ int main(void){
     }
     __stack_base__=(char *)thread.stack+thread.stackSize;
     memory_sample("before-aot");
-    int result=cc_vm_execute(CC_CONTENT,CC_FRONTEND "/ngui.bin",EVOLVED_DATA);
+    // Give the Unix CoreLib absolute paths. The Vita PAL maps the leading
+    // slash in known mount-prefixed paths back to the platform's ux0: form.
+    int result=cc_vm_execute("/" CC_CONTENT,"/" CC_FRONTEND "/ngui.bin","/" CC_AOT_PROFILE_ROOT);
 #else
     log_line("begin native-runtime");vita_native_install();log_line("ready native-runtime");
     if(!vita_native_register_library("PlagueExternal",cc_plague_exports)){cc_status("Plugin registration failed");return 1;}
