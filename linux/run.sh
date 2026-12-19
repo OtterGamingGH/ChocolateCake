@@ -54,7 +54,7 @@ if [[ ${1:-} == --trace && ${CC_TRACE_GENES:-} == bonus_dna ]]; then
 fi
 cd "$work"
 if [[ -f "$root/cc_data_list.h" ]]; then
-    if [[ -f "$root/media/spread-dots.bin" || -f "$root/media/world-portrait.rgba" || -f "$root/frontend/file-rows.bin" ]]; then
+    if [[ -f "$root/media/spread-dots.bin" || -f "$root/media/world-portrait.rgba" || -f "$root/frontend/file-rows.bin" || -f "$root/frontend/achievements.bin" ]]; then
         if [[ -e app0: && ! -L app0: ]]; then
             echo "Reserved launcher path already exists at $work/app0:. Leaving it unchanged." >&2
             exit 2

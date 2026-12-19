@@ -163,7 +163,7 @@ namespace ChocolateCake {
             root.transform.localScale=Vector3.one/270f;
             Platform.Status("NGUI archive "+templates.Count+" trees, "+sheet.spriteList.Count+" sprites");
         }
-        Instance Instantiate(int key,GameObject parent,Vector3 origin,int layer=0){
+        Instance Instantiate(int key,GameObject parent,Vector3 origin,int layer=0,UIAtlas companionAtlas=null){
             var v=new Instance();
             foreach(var n in templates[key].Nodes){
                 bool first=n.Parent==0;
@@ -201,7 +201,9 @@ namespace ChocolateCake {
                     var sprite=new UISprite();scene.AddBehaviour(go,sprite);
                     int pos=80;
                     string name=Str(raw,ref pos);
-                    sprite.atlas=key>=MapKey?mapSheet:key>=FileRowKey && fileAtlas.GetSprite(name)!=null?fileAtlas:key>=24 && windows.GetSprite(name)!=null?windows:key>=15 && extras.GetSprite(name)!=null?extras:sheet;
+                    sprite.atlas=companionAtlas!=null&&companionAtlas.GetSprite(name)!=null?companionAtlas:
+                        key>=MapKey?mapSheet:key>=FileRowKey&&key<FileRowKey+fileTheme.Length&&fileAtlas.GetSprite(name)!=null?fileAtlas:
+                        key>=24&&windows.GetSprite(name)!=null?windows:key>=15&&extras.GetSprite(name)!=null?extras:sheet;
                     sprite.spriteName=name;
                     sprite.fillCenter=raw[pos]!=0;
                     sprite.type=(UISprite.Type)Int(raw,pos+4);

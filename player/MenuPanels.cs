@@ -6,6 +6,7 @@ using A=ESteamControllerDigitalAction;
 
 sealed partial class Menu {
     int master=100,filter;
+    bool originalAwards;
     EAchievement[] allAwards;
     static readonly int[] OptionsOrder={3,0,1,2,4};
     bool BlueOptions {get{return pausedMenu && mode==IGame.GameType.Cure;}}
@@ -17,8 +18,10 @@ sealed partial class Menu {
     void ApplyVolume(){hud.SetVolumes(master,music,effects);}
     void SetAwardFilter(int value){
         filter=value;row=0;
-        awards=allAwards.Where(a=>value==0||Trophies.Earned(a)==(value==1)).ToArray();
-        cachedRows=Rows();dirty=true;
+        awards=originalAwards?allAwards.Where(a=>Trophies.Earned(a)==(value==0)).ToArray():
+            allAwards.Where(a=>value==0||Trophies.Earned(a)==(value==1)).ToArray();
+        if(!originalAwards)cachedRows=Rows();
+        dirty=true;
     }
     void DrawOptions(){
         int tab=page==Page.Settings?settingsTab:row;
@@ -79,7 +82,36 @@ sealed partial class Menu {
         for(int i=first;i<Math.Min(awards.Length,first+5);i++)
             Sprite(Icon(i),204,149+(i-first)*60,42);
     }
+    void ScrollAwards(int index){
+        int next=Math.Max(0,Math.Min(hud.AwardScrollLimit(awards.Length),index));
+        if(next==row)return;
+        row=next;dirty=true;
+    }
+    bool OriginalAwardsInput(){
+        int x,y;
+        if(Platform.Touch(out x,out y)!=0){
+            float fraction;
+            switch(hud.AchievementsHit(x,y,out fraction)){
+            case GameHud.AchievementAction.Complete:SetAwardFilter(0);break;
+            case GameHud.AchievementAction.Incomplete:SetAwardFilter(1);break;
+            case GameHud.AchievementAction.Back:Back();break;
+            case GameHud.AchievementAction.Up:ScrollAwards(row-1);break;
+            case GameHud.AchievementAction.Down:ScrollAwards(row+1);break;
+            case GameHud.AchievementAction.Scroll:ScrollAwards(UnityEngine.Mathf.RoundToInt(fraction*hud.AwardScrollLimit(awards.Length)));break;
+            }
+            return true;
+        }
+        if(Press(A.menu_left)||Press(A.menu_right)){SetAwardFilter(1-filter);return true;}
+        float wheel=Platform.Pinch();
+        int dir=controller.GetAction(A.menu_up)||wheel>1.05f?-1:controller.GetAction(A.menu_down)||wheel<.95f?1:0;
+        if(dir!=0 && (dir!=held||UnityEngine.Time.unscaledTime>=repeat)){
+            repeat=UnityEngine.Time.unscaledTime+(dir!=held?.32f:.085f);
+            ScrollAwards(row+dir);
+        }
+        held=dir;return true;
+    }
     bool AwardsInput(){
+        if(originalAwards)return OriginalAwardsInput();
         int x,y,n=awards.Length;
         if(Platform.Touch(out x,out y)!=0){
             if(x>=170&&x<329&&y>=455)Back();

@@ -230,6 +230,13 @@ namespace ChocolateCake {
 
         readonly HashSet<UIWidget> clipped=new HashSet<UIWidget>();
         ScrollClip clip;
+        readonly Dictionary<UIWidget,Vector3> specificClips=new Dictionary<UIWidget,Vector3>();
+        GameObject clipWindow;
+        internal void ClipWidget(UIWidget widget,Vector3 bounds,GameObject window){
+            if(clip==null)clip=new ScrollClip(vertices,uv,colors);
+            clipWindow=window;
+            specificClips.Add(widget,bounds);
+        }
         internal UIWidget Ticker;
         internal void DrawTicker(Vector3 bounds){
             var w=Ticker;
@@ -258,6 +265,7 @@ namespace ChocolateCake {
             widgets.Sort(UIWidget.CompareFunc);
             Texture texture=null;
             ClearBuffers();
+            bool useWindowClips=clipWindow!=null && clipWindow.activeInHierarchy;
             foreach(var widget in widgets) {
                 var next=widget.mainTexture;
                 if(next==null)continue;
@@ -267,7 +275,11 @@ namespace ChocolateCake {
                     texture=next;
                 }
                 widget.UpdateGeometry(panel,false);
-                if(clip!=null&&clipped.Contains(widget)){
+                Vector3 bounds;
+                if(useWindowClips&&specificClips.TryGetValue(widget,out bounds)){
+                    widget.WriteToBuffers(clip.pos,clip.uv,clip.rgba,null,null);
+                    clip.Emit(bounds.x,bounds.y,bounds.z);
+                }else if(clip!=null&&clipped.Contains(widget)){
                     widget.WriteToBuffers(clip.pos,clip.uv,clip.rgba,null,null);
                     clip.Emit(-272f,halfClip,edge);
                 }else widget.WriteToBuffers(vertices,uv,colors,null,null);

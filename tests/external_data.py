@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import hashlib, subprocess, argparse, os, struct, sys, zlib
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
-from vita_package import VITA_FILES, OPEN_CODEC, OPEN_CODEC_NOTICES, SPREAD_DOTS, WORLD_PORTRAIT, FILE_ROWS, validate_spread_dots, validate_file_rows
+from vita_package import VITA_FILES, OPEN_CODEC, OPEN_CODEC_NOTICES, SPREAD_DOTS, WORLD_PORTRAIT, FILE_ROWS, ACHIEVEMENT_ROWS, validate_spread_dots, validate_file_rows, validate_achievement_rows
 
 def check(ok,what):
     if not ok: raise RuntimeError(what)
@@ -55,6 +55,10 @@ def verify(vpk,data):
             check(z.getinfo(FILE_ROWS).file_size<=2200000,'File slots companion too large')
             validate_file_rows(z.read(FILE_ROWS))
             expected.append(FILE_ROWS)
+        if ACHIEVEMENT_ROWS in z.namelist():
+            check(z.getinfo(ACHIEVEMENT_ROWS).file_size<=16384,'Achievement companion too large')
+            validate_achievement_rows(z.read(ACHIEVEMENT_ROWS))
+            expected.append(ACHIEVEMENT_ROWS)
         check(sorted(z.namelist())==sorted(expected),'VPK contents')
         image=b''.join(segments(z.read('eboot.bin')))
         for x in [b'app0:/sce_sys/',b'app0:/lib',b'app0:/etc',b'app0:/Managed']:
@@ -71,6 +75,7 @@ def verify(vpk,data):
         for row in man.decode().splitlines():
             sha,key=row.split('  ',1)
             check(key.startswith(('Content/','Runtime/','licenses/')) and '..' not in key.split('/'),'Unsafe data path')
+            check(key not in ('Content/'+FILE_ROWS,'Content/'+ACHIEVEMENT_ROWS),'Launcher frontend companion packaged as external data')
             with z.open('Evolved/'+key) as f:
                 check(hashlib.file_digest(f,'sha256').hexdigest()==sha,key)
             paths.add('Evolved/'+key)

@@ -15,6 +15,7 @@ OPEN_CODEC = 'modules/open_intro_codec.suprx'
 OPEN_CODEC_NOTICES = ('LICENSE-FFmpeg-LGPL-2.1.txt','NOTICE-FFmpeg.txt')
 WORLD_PORTRAIT = 'media/world-portrait.rgba'
 FILE_ROWS = 'frontend/file-rows.bin'
+ACHIEVEMENT_ROWS = 'frontend/achievements.bin'
 SPREAD_DOTS = 'media/spread-dots.bin'
 SPREAD_DOTS_HEAD = struct.Struct('<4s3f256f')
 SPREAD_DOTS_PALETTES = SPREAD_DOTS_HEAD.size + 128*64*4
@@ -45,6 +46,13 @@ def validate_file_rows(raw):
     if count_pos+4 >= len(raw) or not 1 <= struct.unpack_from('<I',raw,count_pos)[0] <= 16:
         raise ValueError('Invalid file-slot atlas payload')
 
+def validate_achievement_rows(raw):
+    head = 4+(12+3)*4
+    if not head+40+8*8*4+20 < len(raw) <= 16384 or raw[:4]!=b'CAW1':
+        raise ValueError('Invalid achievement companion')
+    if struct.unpack_from('<2I',raw,head)!=(8,8):
+        raise ValueError('Invalid achievement crop dimensions')
+
 def optional_launch_media(stage):
     # This file is regenerated from the player's own game by the patcher.
     # App-local placement keeps old external pack fingerprints compatible.
@@ -66,6 +74,12 @@ def optional_launch_media(stage):
             raise ValueError('Invalid staged file-slot companion')
         validate_file_rows(rows.read_bytes())
         media[FILE_ROWS]=rows
+    awards=stage/'sce_sys'/ACHIEVEMENT_ROWS
+    if awards.exists() or awards.is_symlink():
+        if awards.is_symlink() or not awards.is_file() or awards.stat().st_size>16384:
+            raise ValueError('Invalid staged achievement companion')
+        validate_achievement_rows(awards.read_bytes())
+        media[ACHIEVEMENT_ROWS]=awards
     return media
 
 def launcher_entries(stage):
@@ -110,7 +124,7 @@ def content(stage):
         for f in sorted(folder.rglob('*')):
             if not f.is_file():continue
             key=f.relative_to(stage/'sce_sys').as_posix()
-            if key in (SPREAD_DOTS,WORLD_PORTRAIT,FILE_ROWS):continue
+            if key in (SPREAD_DOTS,WORLD_PORTRAIT,FILE_ROWS,ACHIEVEMENT_ROWS):continue
             if key=='frontend/prefabs.bin':f=compact/'sce_sys'/key
             add('Content/'+key,f)
     for group in ('Managed','lib','etc'):tree(stage/group,'Runtime/'+group)

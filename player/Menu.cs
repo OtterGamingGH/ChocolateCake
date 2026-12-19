@@ -92,7 +92,12 @@ sealed partial class Menu : IDisposable {
         if(page==Page.Replace)hud.RequestConfirm(BlueOptions,replaceSave?GameHud.Prompt.Overwrite:GameHud.Prompt.Load);
         Platform.Status("Screen "+page);
         notice="";held=0;dirty=true;
-        if(page==Page.Trophies){filter=0;allAwards=awards=Enum.GetValues(typeof(EAchievement)).Cast<EAchievement>().Where(Trophies.Included).OrderByDescending(Trophies.Earned).ThenBy(a=>(int)a).ToArray();}
+        if(page==Page.Trophies){
+            originalAwards=hud.OriginalAwardsAvailable();
+            var included=Enum.GetValues(typeof(EAchievement)).Cast<EAchievement>().Where(Trophies.Included);
+            allAwards=(originalAwards?included:included.OrderByDescending(Trophies.Earned).ThenBy(a=>(int)a)).ToArray();
+            SetAwardFilter(0);
+        }
         cachedRows=page==Page.Map?null:Rows();if(Picker)InitPicker();
         custom=page!=Page.Map && (!ngui.Imported || page!=Page.Title && page!=Page.Single);
         hud.Hide();
@@ -128,7 +133,7 @@ sealed partial class Menu : IDisposable {
         case Page.Exit:return new[]{"Keep playing","Exit game"};
         case Page.Save:case Page.Load:return SaveRows();
         case Page.Replace:return new[]{"Cancel",replaceSave?"Overwrite":"Load"};
-        case Page.Trophies:return awards.Select(a=>Local(CGameManager.GetAchievementTitle(a))).ToArray();
+        case Page.Trophies:return originalAwards?Array.Empty<string>():awards.Select(a=>Local(CGameManager.GetAchievementTitle(a))).ToArray();
         default:return new[]{"Back"};
         }
     }
@@ -229,7 +234,10 @@ sealed partial class Menu : IDisposable {
         if(DrawFront()){hud.Present();return;}
         if(Narrow){DrawNarrow();hud.Present();return;}
         if(page==Page.Options||page==Page.Settings){DrawOptions();hud.Present();return;}
-        if(page==Page.Trophies){DrawAwards();hud.Present(false);DrawAwardIcons();Platform.PresentNgui();return;}
+        if(page==Page.Trophies){
+            if(originalAwards&&hud.AchievementsWindow(awards,filter,row)){hud.Present();return;}
+            DrawAwards();hud.Present(false);DrawAwardIcons();Platform.PresentNgui();return;
+        }
         if(page==Page.Speed){DrawSpeed();hud.Present();return;}
         if(Picker){DrawPicker();hud.Present();return;}
         if(SetupView){DrawSetup();hud.Present();return;}
