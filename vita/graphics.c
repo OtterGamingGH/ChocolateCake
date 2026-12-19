@@ -543,18 +543,24 @@ static void bind_widget(const unsigned char *pixels,int w,int h){
     glGenTextures(1,&empty->name);
     upload(empty->name,w,h,pixels,GL_CLAMP_TO_EDGE);
 }
+#include "ngui_geometry.inc"
 void cc_widgets(const unsigned char *pixels,int w,int h,const float *xyuv,const unsigned char *rgba,int count){
+#ifndef __vita__
+    static int checked_geometry_mode;
+    if(!checked_geometry_mode){
+        checked_geometry_mode=1;
+        if(getenv("CC_DIRECT_NGUI_GEOMETRY"))ngui_geometry_disabled=1;
+    }
+#endif
     bind_widget(pixels,w,h);
+    GLuint geometry=cc_ngui_geometry_lookup(texture_id,count,xyuv,rgba);
     // Sharedassets shader 1641 uses One, OneMinusSrcAlpha. Straight-alpha
     // sheets use the blend factors of 1638. Restore the default for the HUD.
     int premultiplied=(texture_revision & 0x40000000)!=0;
     if(premultiplied)glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
-    glEnableClientState(GL_COLOR_ARRAY);
-    glVertexPointer(2,GL_FLOAT,16,xyuv);
-    glTexCoordPointer(2,GL_FLOAT,16,xyuv+2);
-    glColorPointer(4,GL_UNSIGNED_BYTE,0,rgba);
-    cc_profile_draw();glDrawArrays(GL_QUADS,0,count);
-    glDisableClientState(GL_COLOR_ARRAY);
+    cc_profile_draw();
+    cc_profile_ngui_geometry(geometry,(unsigned)count * (4u * sizeof(float) + 4u));
+    cc_ngui_geometry_draw(geometry,count,xyuv,rgba);
     if(premultiplied)ui_blend();
 }
 #include "preview.inc"

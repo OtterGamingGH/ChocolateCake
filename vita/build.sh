@@ -8,6 +8,9 @@ stage=$(realpath "$3")
 vpk=$(realpath -m "$4")
 data_zip=$(realpath -m "${5:-${vpk%.vpk}-data.zip}")
 : "${VITASDK:?Set VITASDK to the VitaSDK prefix}"
+: "${VITASHARK_LICENSE:?Provide the license file for the linked vitaShaRK build}"
+shark_license=$(realpath "$VITASHARK_LICENSE")
+test -r "$shark_license" && test -s "$shark_license" || { echo "Unreadable vitaShaRK license" >&2; exit 1; }
 export PATH="$VITASDK/bin:$PATH"
 common="$VITASDK/share/gcc-arm-vita-eabi/samples/common"
 build=$(mktemp -d)
@@ -16,6 +19,7 @@ cd "$build"
 tar -xOf "$tc/licenses/vitaGL-76f43e6-source.tar.xz" vitaGL-76f43e6/source/vitaGL.h >vitaGL.h
 mkdir -p "$stage/sce_sys" "$stage/licenses"
 cp "$here"/{certifi-LICENSE,curl-COPYING,mbedtls-LICENSE,zstd-LICENSE} "$stage/licenses/"
+cp "$shark_license" "$stage/licenses/vitaShaRK-LICENSE"
 cp "$here/mozilla.pem" "$stage/sce_sys/media/"
 cp "$tc/licenses/"vitaGL-* "$stage/licenses/"
 cp "$here/../hybrid/LICENSE" "$stage/licenses/Radical-LICENSE"

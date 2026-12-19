@@ -1,11 +1,16 @@
 """Emit ARM C ABI wrappers for the managed game's imported signatures."""
-import csv,re,sys
+import argparse,csv,re
 from pathlib import Path
 import pefile
-dll,out=map(Path,sys.argv[1:])
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument("dll",type=Path)
+parser.add_argument("out",type=Path)
+parser.add_argument("--imports",type=Path,default=Path(__file__).resolve().parents[1]/"evidence/native-imports.tsv")
+args=parser.parse_args()
+dll,out=args.dll,args.out
 symbols={s.name.decode():s.address for s in pefile.PE(str(dll)).DIRECTORY_ENTRY_EXPORT.symbols}
 types=dict(IntPtr='void *',Int32='int32_t',Int64='int64_t',Single='float',Void='void')
-table=Path(__file__).resolve().parents[1]/'evidence/native-imports.tsv'
+table=args.imports
 code=['#include "symbols.h"'];lookup=[]
 for row in csv.DictReader(table.open(),delimiter='\t'):
     if row['module']!='PlagueExternal':continue

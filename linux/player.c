@@ -18,7 +18,7 @@ static SDL_GameController *pad;
 static int xeno,impacts,techs,alert_pending;
 enum { PROBE_FRAMES=114, METEOR_TIMEOUT=PROBE_FRAMES+120 };
 static const char *trace;
-static int captures;
+static int captures,profile_no_captures;
 static int probe,tapped,tx,ty,started,prefab,frames,saved=-1,restored=-1;
 static float zoom=1;
 static Uint64 next;
@@ -64,7 +64,7 @@ void desktop_swap(void){
     if(movie_check==2 && !cc_frame)shot("skip.ppm");
     if(probe){
         if(trace){
-            if(cc_frame%2==0){
+            if(!profile_no_captures && cc_frame%2==0){
                 char name[64];snprintf(name,sizeof(name),"menu-%03d.ppm",cc_frame/2);
                 shot(name);captures++;
             }
@@ -245,6 +245,7 @@ int main(int argc,char **argv){
 #endif
     xeno=argc>4&&!strcmp(argv[4],"--probe-xenolith");
     if(argc>5&&!strcmp(argv[4],"--trace"))trace=argv[5];
+    profile_no_captures=trace && getenv("CC_PROFILE_NO_CAPTURES")!=NULL;
     int intro_check=argc>4 && !strcmp(argv[4],"--probe-intro");
     if(argc>4 && !strcmp(argv[4],"--probe-skip"))intro_check=2;
     probe=intro_check||trace||xeno||(argc>4&&!strcmp(argv[4],"--probe"));
@@ -282,7 +283,7 @@ int main(int argc,char **argv){
     if(pad)SDL_GameControllerClose(pad);
     SDL_GL_DeleteContext(ctx);SDL_DestroyWindow(window);SDL_Quit();
     if(probe){
-        if(trace){printf("Trace captures=%d result=%d\n",captures,rc);return rc||!prefab||captures<2;}
+        if(trace){printf("Trace captures=%d result=%d\n",captures,rc);return rc||!prefab||(!profile_no_captures && captures<2);}
         printf("Save day %d / restore day %d\n",saved,restored);
         printf("Probe prefab=%d campaign=%d frames=%d audio_blocks=%u result=%d\n",prefab,started,cc_frame,queued,rc);
         if(xeno){printf("Xenolith impacts=%d evolutions=%d\n",impacts,techs);if(impacts<2||techs<2)return 7;}

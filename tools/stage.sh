@@ -8,7 +8,7 @@ if [[ -e "$stage" ]]; then echo "Choose a new staging directory" >&2; exit 1; fi
 here=$(cd "$(dirname "$0")/.." && pwd)
 (cd "$data" && sha256sum --quiet -c "$here/evidence/input-sha256.txt")
 game="$data/Managed"
-mkdir -p "$stage/Managed"
+mkdir -p "$stage/Managed" "$stage/sce_sys/frontend" "$stage/sce_sys/media"
 build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT
 profile_flags=()
@@ -42,8 +42,12 @@ python3 "$here/tools/disease_models.py" "$data" "$stage/sce_sys/frontend"
 python3 "$here/tools/menu_content.py" "$data" "$stage"
 python3 "$here/tools/livearea.py" "$stage" "$data"
 
-python3 "$here/plugin/lift.py" "$data/Plugins/x86_64/PlagueExternal.dll" "$stage/plugin"
-python3 "$here/plugin/wrappers.py" "$data/Plugins/x86_64/PlagueExternal.dll" "$stage/plugin"
+# Regenerate the ABI table from the pinned local game, not a private audit log.
+mcs -r:"$CECIL" -main:NativeAudit -out:"$build/NativeAudit.exe" "$here/tools/NativeAudit.cs" "$here/tools/Audit.cs"
+MONO_PATH="$(dirname "$CECIL"):${MONO_PATH:-}" mono "$build/NativeAudit.exe" "$game/Assembly-CSharp.dll" "$build/native-imports.tsv" "$build/native-references.tsv"
+python3 "$here/plugin/lift.py" "$data/Plugins/x86_64/PlagueExternal.dll" "$stage/plugin" --imports "$build/native-imports.tsv"
+python3 "$here/plugin/wrappers.py" "$data/Plugins/x86_64/PlagueExternal.dll" "$stage/plugin" --imports "$build/native-imports.tsv"
+cp "$build/native-imports.tsv" "$stage/plugin/native-imports.tsv"
 python3 "$here/tools/menu_art.py" "$stage/sce_sys/frontend"
 python3 "$here/tools/menu_index.py" "$data" "$stage/menu_index.h"
 

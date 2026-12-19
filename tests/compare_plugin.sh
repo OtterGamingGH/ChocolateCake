@@ -14,4 +14,4 @@ armcc="$VITASDK/bin/arm-vita-eabi-gcc"
 # The test supplies OS memory services and the debug formatter in Unicorn.
 "$armcc" -nostartfiles -Wl,-Ttext=0x81000000,-e,cc_SetTurn,--unresolved-symbols=ignore-all \
     "$tmp/plugin.o" -lm -lc -lgcc -o "$tmp/plugin.elf"
-python3 "$here/tests/plugin_reference.py" "$dll" "$tmp/plugin.so" "$tmp/plugin.elf"
+CC_NATIVE_IMPORTS="$stage/plugin/native-imports.tsv" python3 "$here/tests/plugin_reference.py" "$dll" "$tmp/plugin.so" "$tmp/plugin.elf"

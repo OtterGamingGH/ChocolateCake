@@ -11,7 +11,7 @@ CRT={0x216b0:'pow',0x20e90:'floorf',0x13e40:'round',0x20dd0:'floor',0x1eac0:'cei
      0x21ec0:'powf',0x214e0:'logf',0x21120:'log10f',0x2970:'format',0xe160:'cookie'}
 T={n:f'uint{8*n}_t' for n in (1,2,4,8)}
 def imm(x):return f'UINT64_C({hex(x & ((1<<64)-1))})'
-def run(dll,out):
+def run(dll,out,imports=None):
     pin=(Path(__file__).resolve().parents[1]/'evidence/input-sha256.txt').read_text()
     hashes={path:digest for digest,path in (line.split("  ",1) for line in pin.splitlines())}
     if hashlib.sha256(dll.read_bytes()).hexdigest()!=hashes["Plugins/x86_64/PlagueExternal.dll"]:
@@ -20,7 +20,8 @@ def run(dll,out):
     exports={s.address:s.name.decode() for s in pe.DIRECTORY_ENTRY_EXPORT.symbols}
     ctx=pc.Context('x86:LE:64:default'); md=cs.Cs(cs.CS_ARCH_X86,cs.CS_MODE_64); md.detail=True
     ins={i.address-BASE:i for i in md.disasm(image[FIRST:END],BASE+FIRST)}
-    imports=Path(__file__).resolve().parents[1]/"evidence/native-imports.tsv"
+    if imports is None:
+        imports=Path(__file__).resolve().parents[1]/"evidence/native-imports.tsv"
     with imports.open() as f:
         names={r["entry_point"] for r in csv.DictReader(f,delimiter="\t") if r["module"]=="PlagueExternal"}
     targets={rva for rva,name in exports.items() if name in names}
@@ -152,4 +153,5 @@ def run(dll,out):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser();p.add_argument('dll',type=Path);p.add_argument('out',type=Path)
-    args=p.parse_args();run(args.dll,args.out)
+    p.add_argument("--imports",type=Path)
+    args=p.parse_args();run(args.dll,args.out,args.imports)

@@ -134,6 +134,23 @@ int main(void){
         for(int i=0;i<900;i++){SceCtrlData pad={0};sceCtrlPeekBufferPositive(0,&pad,1);if(pad.buttons&SCE_CTRL_CROSS)break;sceDisplayWaitVblankStart();}
         sceKernelExitProcess(1);return 1;
     }
+    // vitaGL can compile a fixed-function variant on its first draw. Check
+    // both paths probed by the pinned build before initializing graphics.
+    SceIoStat compiler_stat={0};
+    if(sceIoGetstat("ur0:/data/libshacccg.suprx",&compiler_stat)<0 &&
+       sceIoGetstat("ur0:/data/external/libshacccg.suprx",&compiler_stat)<0){
+        const char *message="Shader compiler module missing.\n"
+            "Supply your own libshacccg.suprx in ur0:/data/ or ur0:/data/external/.\n"
+            "ChocolateCake does not include this module. Press Cross to exit.";
+        log_line(message);psvDebugScreenInit();psvDebugScreenPrintf("%s",message);
+        for(int i=0;i<900;i++){
+            SceCtrlData pad={0};sceCtrlPeekBufferPositive(0,&pad,1);
+            if(pad.buttons&SCE_CTRL_CROSS)break;
+            sceDisplayWaitVblankStart();
+        }
+        if(log_fd>=0)sceIoClose(log_fd);
+        sceKernelExitProcess(1);return 1;
+    }
     sceAppUtilInit(&(SceAppUtilInitParam){0},&(SceAppUtilBootParam){0});
     SceCommonDialogConfigParam config;
     sceCommonDialogConfigParamInit(&config);

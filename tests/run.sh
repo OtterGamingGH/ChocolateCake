@@ -22,10 +22,12 @@ if [ "$#" -gt 1 ]; then
     expect=(--expect-prefab)
 fi
 mono_prefix=$(pkg-config --variable=prefix monosgen-2)
-"$build/host" "$mono_prefix" "$stage/Managed/Player.exe" "$build/data" "$stage/sce_sys/frontend/ngui.bin" "${expect[@]}"
+if [[ ${CC_CAMPAIGN_ONLY:-0} != 1 ]]; then
+    "$build/host" "$mono_prefix" "$stage/Managed/Player.exe" "$build/data" "$stage/sce_sys/frontend/ngui.bin" "${expect[@]}"
 
-grep -qx bonus_dna "$build/data/CGSGene-BACTERIA"
-grep -qx PAX-12A "$build/data/CGSName-lastBACTERIA"
+    grep -qx bonus_dna "$build/data/CGSGene-BACTERIA"
+    grep -qx PAX-12A "$build/data/CGSName-lastBACTERIA"
+fi
 mkdir "$build/Managed"
 for dll in "$stage/Managed/"*.dll; do
     ln -s "$dll" "$build/Managed/"

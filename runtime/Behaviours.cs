@@ -53,6 +53,8 @@ namespace ChocolateCake {
                 callbacks[next?1:4]?.Invoke();
             }
 
+            internal bool HasTickCallbacks {get{return callbacks[2]!=null || callbacks[3]!=null;}}
+
             internal void Tick() {
                 if(!Active)return;
                 if(!started) {
@@ -74,6 +76,9 @@ namespace ChocolateCake {
 
         readonly Dictionary<int,BehaviourState> managedBehaviours=new Dictionary<int,BehaviourState>();
         readonly List<BehaviourState> lifecycle=new List<BehaviourState>();
+        // Keep full registration order for visibility/destruction. A component
+        // with neither Start nor Update has no per-frame work to schedule.
+        readonly List<BehaviourState> tickLifecycle=new List<BehaviourState>();
         int nextObjectId=-1000000;
 
         internal GameObject CreateUiObject(string name,GameObject parent,Vector3 position) {
@@ -101,6 +106,7 @@ namespace ChocolateCake {
             var entry=new BehaviourState(component,node);
             managedBehaviours.Add(id,entry);
             lifecycle.Add(entry);
+            if(entry.HasTickCallbacks)tickLifecycle.Add(entry);
             if(node.Behaviours==null) node.Behaviours=new List<BehaviourState>();
             node.Behaviours.Add(entry);
             entry.Synchronize(this);
@@ -177,8 +183,8 @@ namespace ChocolateCake {
             if(Time.frameCount==uiFrame)return;
             uiFrame=Time.frameCount;
             TickRoutines();
-            int count=lifecycle.Count;
-            for(int i=0;i<count;i++) lifecycle[i].Tick();
+            int count=tickLifecycle.Count;
+            for(int i=0;i<count;i++)tickLifecycle[i].Tick();
         }
 
         void DisposeBehaviours() {

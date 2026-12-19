@@ -1,3 +1,4 @@
+import os
 """Compare the Windows machine code and native translation on synthetic game records."""
 import csv,ctypes as C,sys,struct,math
 from pathlib import Path
@@ -7,7 +8,7 @@ from unicorn.x86_const import *
 pe=pefile.PE(sys.argv[1]);lib=C.CDLL(sys.argv[2]);base=pe.OPTIONAL_HEADER.ImageBase
 symbols={s.name.decode():s.address for s in pe.DIRECTORY_ENTRY_EXPORT.symbols}
 types={'IntPtr':C.c_void_p,'Int32':C.c_int32,'Int64':C.c_int64,'Single':C.c_float,'Void':None}
-rows=list(csv.DictReader((Path(__file__).resolve().parents[1]/'evidence/native-imports.tsv').open(),delimiter='\t'))
+rows=list(csv.DictReader(Path(os.environ.get('CC_NATIVE_IMPORTS', Path(__file__).resolve().parents[1]/'evidence/native-imports.tsv')).open(),delimiter='\t'))
 from arm_reference import ArmReference
 arm=ArmReference(sys.argv[3]) if len(sys.argv)>3 else None
 n=0

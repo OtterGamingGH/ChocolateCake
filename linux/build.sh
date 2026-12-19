@@ -8,6 +8,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 flags=(-O2 -ffunction-sections -fdata-sections -ffp-contract=off -DCC_GL_HOST -DCC_RADICAL -DCC_DESKTOP -I"$out" -Ivita -Iplugin -Itests/audio -I"$stage")
 units=(linux/player.c vita/{frontend,runtime,graphics,font,menu_assets,profile,audio}.c)
+if [[ ${CC_PROFILE:-0} == 1 ]]; then flags+=(-DCC_PROFILE); fi
 if [[ ${CC_EXTERNAL_DATA:-0} == 1 ]]; then
  # Exercise the actual Vita file list, offsets and paths with the desktop renderer.
  cp "$stage/vita-compact/menu_index.h" "$out/"

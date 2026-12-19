@@ -17,6 +17,7 @@ else
     CC_EXTERNAL_DATA=1 bash "$here/build.sh" "$stage" "$out"
 fi
 cp "$here"/{run.sh,wine-reference.sh,music_probe.py,menu_probe.py,setup_probe.py,README.md} "$out/"
+chmod +x "$out/run.sh" "$out/wine-reference.sh"
 cp -L "$prefix"/lib/{libmonosgen-2.0.so.1,libmono-native.so,libmono-btls-shared.so} "$out/lib/"
 ln -s libmono-native.so "$out/lib/libmono-native.so.0"
 ln -s ../Evolved/Runtime/lib/mono "$out/lib/mono"
