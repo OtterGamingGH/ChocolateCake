@@ -24,6 +24,13 @@ Keep staged game files, saves, and build outputs outside the source tree.
 - [Historical implementation notes](REFERENCE-01.24.md)
 - [Physical Vita test checklist](HARDWARE.md)
 
+## Updating an existing data pack
+
+[CakePatch](tools/cakepatch/) applies compatible release overlays to a verified
+copy of an existing external `Evolved` folder. Its Windows and Linux executables
+don't require Python. It does not install a VPK, build first-time game data, or
+modify the existing pack or saves.
+
 ## Focused regression tests
 
 `bash tests/audio_mix.sh` checks the optimized mixer against its previous PCM
