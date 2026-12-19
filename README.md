@@ -1,8 +1,24 @@
 # ChocolateCake
 
-**ChocolateCake is an experimental PlayStation Vita project for running Plague Inc: Evolved.** The long-term goal is to make the game playable on a real PS Vita, with Vita3K used for early testing.
+**ChocolateCake is an experimental PlayStation Vita project with a two-part mission:**
+
+1. **First target:** bring *Plague Inc: Evolved* to a real PS Vita and work toward a stable, playable experience.
+2. **Long-term direction:** develop and improve the compatibility technology so it can be explored with other Unity-based games in the future.
+
+The second goal is a research direction, not a promise that every Unity game will work. Unity games can differ greatly in engine versions, native plugins, graphics, audio, input, and platform services. Each title will need its own compatibility work.
 
 This repository is a development source snapshot, not a ready-to-install release. The current source identifies itself as the **01.25 snapshot**. Some older documents describe earlier builds, so check the date and build number before relying on historical instructions.
+
+## Original project and credit
+
+ChocolateCake builds on the work and project originally published by **OtterGamingGH**.
+
+- **Original creator / upstream project:** [OtterGamingGH — ChocolateCake](https://github.com/OtterGamingGH/ChocolateCake)
+- **This development fork:** [Wonka15 — chocolatecake](https://github.com/Wonka15/chocolatecake)
+
+We want to preserve the history of this project and recognize the work that made further development possible. If you fork, adapt, or build on this repository, **please keep the original attribution to OtterGamingGH visible** and include a link to the upstream project in your README or project credits. Please also credit any other contributors for the work they add.
+
+This is a request to preserve proper project history and recognition; it does not replace or change any applicable software license or third-party notice. See the legal notes below and retain the notices that accompany the code.
 
 ## Start here
 
@@ -17,6 +33,8 @@ New to the project? Read these in order:
 ## What ChocolateCake does
 
 ChocolateCake does **not** simply rebuild the game with the old Unity editor for Vita. It runs the game's managed C# code with an embedded Mono runtime, provides the Unity features the game needs, and adapts platform-specific parts for Vita hardware. The project also contains a native Vita launcher, graphics, audio, input and packaging code.
+
+The immediate focus is *Plague Inc: Evolved*. Over time, the compatibility work may help us investigate other Unity games, but support will depend on each game's technical requirements and must be demonstrated through testing.
 
 That is why the exact PC game build and its managed files matter. Use a matching copy of the game that you own. Keep the original PC installation read-only. Do not commit the game's files, proprietary assets, saves, account data or generated packages.
 
@@ -41,7 +59,7 @@ See the [developer guide](DEVELOPER-GUIDE.md) for a little more detail about how
 
 Start with [AGENTS.md](AGENTS.md) before building or changing code. The build uses:
 
-- A matching, locally owned PC installation of Plague Inc: Evolved.
+- A matching, locally owned PC installation of *Plague Inc: Evolved*.
 - VitaSDK and the matching Vita Mono toolchain.
 - The host tools and libraries listed in the build guide.
 
@@ -83,4 +101,6 @@ A successful boot is only one milestone. Our real target is a complete, stable, 
 
 ## Legal and project notes
 
-Plague Inc: Evolved and its original assets belong to their respective rights holders. This repository does not include the original game data or binaries. Follow the notices and licenses included with third-party components. The current source snapshot does not assign a new project-wide license.
+*Plague Inc: Evolved* and its original assets belong to their respective rights holders. This repository does not include the original game data or binaries. Do not redistribute proprietary game files.
+
+Retain all third-party license files and notices when copying or modifying their corresponding components. In particular, preserve the existing notices in the repository. The current source snapshot does not assign a new project-wide license; do not assume that the absence of a top-level license grants permission to reuse all code. Check the upstream repository's terms and the applicable component licenses before redistributing code.
