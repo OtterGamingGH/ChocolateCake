@@ -723,7 +723,7 @@ void cc_overlay(const uint32_t *pixels){
 void cc_choose_texture(int id,int revision){texture_id=id;texture_revision=revision;}
 
 // A hint can be stale after eviction or a hash collision. The actual texture
-// ID is always verified before use, so LRU and upload/draw order stay exact.
+// ID is always verified before use; hints change lookup only.
 #ifndef CC_NGUI_TEXTURE_MIB
 #ifdef CC_DESKTOP
 #define CC_NGUI_TEXTURE_MIB 13
@@ -739,9 +739,63 @@ static unsigned char widget_hint[1024];
 _Static_assert(sizeof(cache)/sizeof(cache[0])<256,"NGUI texture hints use one-byte slot indices");
 static int widget_hint_disabled;
 
+// A recently evicted original atlas being requested again is evidence of
+// thrashing. For a short interval, account for reupload cost when LRU
+// would discard a large page. Keep ordinary recency outside that case.
+enum { CC_WIDGET_LARGE=1<<20, CC_WIDGET_GHOSTS=8,
+       CC_WIDGET_REUSE_WINDOW=80, CC_WIDGET_CHURN_WINDOW=160,
+       CC_WIDGET_AGE_BLOCK=24 };
+static struct { int id; unsigned tick; } widget_ghost[CC_WIDGET_GHOSTS];
+static unsigned widget_ghost_next,widget_churn_tick;
+static int widget_churning;
+#ifndef __vita__
+static int widget_adaptive_off;
+#endif
+
+static void widget_note_large_miss(void){
+#if defined(__vita__) && !defined(CC_AOT)
+    return; // Stay with the established 8 MiB Mono policy.
+#elif !defined(__vita__)
+    if(widget_adaptive_off)return;
+#endif
+    for(unsigned i=0;i<CC_WIDGET_GHOSTS;i++){
+        if(widget_ghost[i].id==texture_id &&
+           clock_tick-widget_ghost[i].tick<=CC_WIDGET_REUSE_WINDOW){
+            widget_churning=1;
+            widget_churn_tick=clock_tick;
+            break;
+        }
+    }
+}
+
+static struct cached_texture *widget_victim(struct cached_texture *lru){
+    if(!widget_churning || clock_tick-widget_churn_tick>=CC_WIDGET_CHURN_WINDOW ||
+       lru->bytes<CC_WIDGET_LARGE)return lru;
+    struct cached_texture *best=lru;
+    unsigned best_age=(clock_tick-lru->used)/CC_WIDGET_AGE_BLOCK;
+    if(!best_age)best_age=1;
+    for(unsigned i=0;i<sizeof(cache)/sizeof(cache[0]);i++){
+        struct cached_texture *slot=cache+i;
+        if(!slot->id)continue;
+        unsigned age=(clock_tick-slot->used)/CC_WIDGET_AGE_BLOCK;
+        if(!age)age=1;
+        // Compare cost / recent-age as rationals without division by age.
+        if((uint64_t)slot->bytes*best_age<(uint64_t)best->bytes*age){
+            best=slot;
+            best_age=age;
+        }
+    }
+    return best;
+}
+
 #include "ngui_lossless_la.inc"
 
 static void evict_widget(struct cached_texture *slot){
+    if(slot->bytes>=CC_WIDGET_LARGE){
+        unsigned index=widget_ghost_next++%CC_WIDGET_GHOSTS;
+        widget_ghost[index].id=slot->id;
+        widget_ghost[index].tick=clock_tick;
+    }
     glDeleteTextures(1,&slot->name);
     cache_bytes-=slot->bytes;
     memset(slot,0,sizeof(*slot));
@@ -799,6 +853,8 @@ static int bind_widget(const unsigned char *pixels,int w,int h){
     int prepared=0,la=0;
     struct cached_texture *empty=NULL;
     ++clock_tick;
+    if(widget_churning && clock_tick-widget_churn_tick>=CC_WIDGET_CHURN_WINDOW)
+        widget_churning=0;
     if(!widget_hint_disabled && widget_hint[hint]){
         struct cached_texture *slot=&cache[widget_hint[hint]-1];
         ++checks;
@@ -813,6 +869,7 @@ static int bind_widget(const unsigned char *pixels,int w,int h){
             prepared=1;
         }
     }
+    int checked_miss=0;
     for(;;){
         struct cached_texture *oldest=NULL;
         for(unsigned i=0;i<sizeof(cache)/sizeof(cache[0]);i++){
@@ -836,9 +893,13 @@ static int bind_widget(const unsigned char *pixels,int w,int h){
             if(la)bytes=rgba_bytes/2;
             prepared=1;
         }
+        if(!checked_miss && bytes>=CC_WIDGET_LARGE){
+            widget_note_large_miss();
+            checked_miss=1;
+        }
         if(!empty || cache_bytes+bytes>widget_budget){
-            evict_widget(oldest);
-            empty=oldest;
+            empty=widget_victim(oldest);
+            evict_widget(empty);
             continue;
         }
         GLuint name=0;
@@ -895,6 +956,8 @@ void cc_widgets(const unsigned char *pixels,int w,int h,const float *xyuv,const 
     if(!checked_geometry_mode){
         checked_geometry_mode=1;
         if(getenv("CC_DIRECT_NGUI_GEOMETRY"))ngui_geometry_disabled=1;
+        const char *adaptive=getenv("CC_NGUI_ADAPTIVE_CACHE");
+        if(adaptive && !strcmp(adaptive,"0"))widget_adaptive_off=1;
         if(getenv("CC_LINEAR_NGUI_TEXTURE_LOOKUP"))widget_hint_disabled=1;
         const char *la=getenv("CC_NGUI_LOSSLESS_LA");
         if(la && (!strcmp(la,"0") || !strcmp(la,"1")))cc_widget_la_enabled=la[0]=='1';

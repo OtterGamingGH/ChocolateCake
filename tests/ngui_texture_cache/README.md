@@ -203,3 +203,43 @@ open launch and NV12 fixtures do not establish full-game pixel parity or a
 timing improvement, and the terrain alternative adds a second mesh.
 Those shader experiments, profiler instrumentation, and replay inputs
 are not enabled by these menu defaults.
+
+## Short-lived, upload-cost-aware eviction
+
+The Linux and Vita AOT renderers keep the 13 MiB cap. The separate Vita
+Mono path keeps its existing policy. Ordinary least-recently-used eviction
+still applies until a previously evicted atlas (at least 1 MiB) returns
+within 80 texture requests. An eight-entry history detects that working
+set churn without retaining pixel data. For the next 160 requests, if
+ordinary eviction would remove a large texture, the cache weighs the
+reupload cost against recency. Nothing changes the source texels, shader
+state, texture filtering, draw order or controller prefab.
+
+In the same profiled Linux Mono renderer, the eager-rebuild experiment
+for unchanged UI geometry did not improve process CPU and was not used.
+The final texture policy matched all 259 captured frames across Title,
+Single Player, Guide, Classic and Cure picker, Official Scenarios, the
+paused campaign HUD, and Settings. The long Single Player replay
+(`C` followed by 96 `DU` pairs) used 464.35 MB → 193.88 MB in texture
+uploads (58.2% less). Peak tracked texture payload stayed 13,630,492
+bytes. Four alternating capture-free pairs reduced median process CPU
+from 4.381 s to 3.843 s. The number of uploads rose because more of them
+were small; upload counts alone would obscure the improvement.
+
+For a matched A/B use the Linux profiled build and the same original
+data. Set `CC_NGUI_ADAPTIVE_CACHE=0` only for the LRU control, and
+`CC_NGUI_TEXTURE_MIB=13 CC_NGUI_LOSSLESS_LA=1` for both. Compare the
+`tex_bytes` and `peak_cache_bytes` fields in the final texture totals.
+Set `CC_PROFILE_NO_CAPTURES=1` for timings; omit it for pixel comparison.
+These are route CPU and transfer-byte measurements, not Vita FPS.
+
+### Original engine reference
+
+Read-only inspection used the matching Windows Unity 6000.3.21f1
+mono x64 runner with its [official debug symbols](https://docs.unity.com/en-us/engine/6000.0/manual/platform-specific/windows/develop/debugging/instructions).
+The native Mesh path separates changing a vertex channel from uploading
+the mesh, and the original NGUI panel flags affected draw calls when
+widget geometry reports a change. The native blit entry dispatches an
+image-filter pass using material state. These are useful implementation
+references, not an official Steam frame comparison. No Unity binary,
+symbols, disassembly, or game textures are part of this source change.
