@@ -7,9 +7,9 @@
 ## Audit target and freshness
 
 - Documentation branch: [`docs/beginner-baseline`](https://github.com/Wonka15/chocolatecake/tree/docs/beginner-baseline)
-- Audited documentation head before this update: `d2ada4435fb5e22487b02e24c2e57f4f59dc9e01`
+- Documentation branch head after the latest audit and licensing updates: `0da12235124468c90264e4cb1edc9f5cbb258cf5`
 - Upstream source inspected for the latest targeted passes: [OtterGamingGH/ChocolateCake](https://github.com/OtterGamingGH/ChocolateCake), `main` at `79a4972b3117760d78a14b3d6560b5da06842424`
-- The fork's PR branch is 30 commits ahead of the merge base and **2 upstream commits behind** current upstream `main`. The two upstream commits after the merge base concern startup display/intro ordering and restored map germ/transport visuals. The documentation branch has not been rebased or merged with those changes in this pass.
+- The fork's PR branch is currently 35 commits ahead of the merge base and **2 upstream commits behind** current upstream `main`. The two upstream commits after the merge base concern startup display/intro ordering and restored map germ/transport visuals. The documentation branch has not been rebased or merged with those changes in this pass.
 - The source findings below refer to the latest upstream files inspected, not to a claim that the two newer upstream commits are present in the documentation branch.
 
 ## 1. Inventory and repository structure
