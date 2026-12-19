@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
-from cakecodec import audio_report, score_audio, texture_report
+from cakecodec import audio_report, score_audio, spectral_stereo, staged_audio_inventory, texture_report
 from caketex import grade
 
 
@@ -31,6 +31,38 @@ class CakeCodecTest(unittest.TestCase):
         self.assertEqual(report["seam_delta"],[0,200])
         self.assertIn("max_window_peak_delta",report["failures"])
         self.assertIn("max_seam_delta",report["failures"])
+
+    def test_spectral_band_and_stereo_diagnostics(self):
+        time=np.arange(4096)/48000
+        low=(10000*np.sin(2*np.pi*250*time)).astype(np.int16)
+        high=(10000*np.sin(2*np.pi*9000*time)).astype(np.int16)
+        src=np.stack((low, low//2),axis=1)
+        dst=np.stack((high, -high//2),axis=1)
+        result=spectral_stereo(src,dst)
+        self.assertAlmostEqual(result["rms_delta_db"],0,places=1)
+        self.assertLess(result["spectrum_band_delta_db"][2],-20)
+        self.assertGreater(result["spectrum_band_delta_db"][7],20)
+        self.assertGreater(result["stereo_width_change_db"],10)
+        exact=spectral_stereo(src,src)
+        self.assertEqual(exact["stereo_width_change_db"],0)
+        self.assertEqual(exact["rms_delta_db"],0)
+
+    def test_runtime_contract_distinguishes_cue_music_and_unmapped(self):
+        with tempfile.TemporaryDirectory() as work:
+            media=Path(work)
+            for name in ("menu.pcm","menu_music.pcm","extra.pcm"):
+                (media/name).write_bytes(b"\x00"*16)
+            inv=staged_audio_inventory(media)
+            self.assertEqual(inv["unmapped"],["extra.pcm"])
+            self.assertIn("cure_music.pcm",inv["missing"])
+            rows={p["name"]:p for p in inv["entries"]}
+            self.assertEqual(rows["menu_music.pcm"]["loop_frames"],[0,4])
+            self.assertEqual(rows["menu_music.pcm"]["load"],"read_worker")
+            self.assertIsNone(rows["menu.pcm"]["loop_frames"])
+            self.assertEqual(rows["menu.pcm"]["load"],"preloaded")
+            (media/"broken.pcm").write_bytes(b"\x00"*15)
+            with self.assertRaises(ValueError):
+                staged_audio_inventory(media)
 
     def test_protected_country_and_ui_are_exact(self):
         with tempfile.TemporaryDirectory() as work:
@@ -73,6 +105,13 @@ class CakeCodecTest(unittest.TestCase):
             self.assertTrue(flac["passes"] and flac["exact"])
             self.assertEqual(flac["decoded_frames"],4096)
             self.assertEqual(p.read_bytes(),prior)
+            ima=next(c for c in r["codec_candidates"] if c["codec"]=="ima-adpcm")
+            self.assertFalse(ima["passes"])
+            self.assertGreater(ima["frame_delta"],0)
+            self.assertLess(ima["frame_delta"],1017)
+            self.assertIn("trimmed_diagnostic",ima)
+            self.assertFalse(ima["trimmed_diagnostic"]["exact"])
+
 
 
 if __name__=="__main__":

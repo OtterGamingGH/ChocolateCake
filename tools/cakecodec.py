@@ -37,6 +37,7 @@ AUDIO_LIMITS = {"min_snr_db": 40.0, "max_peak_error": 1024,
 # fixed encoder recipes; higher qualify only if the decoded PCM passes the gate.
 CODECS = (
     ("flac", ("-c:a", "flac", "-compression_level", "5"), "flac"),
+    ("ima-adpcm", ("-c:a", "adpcm_ima_wav", "-block_size", "1024"), "wav"),
     ("vorbis-q6", ("-c:a", "libvorbis", "-q:a", "6"), "ogg"),
     ("vorbis-q10", ("-c:a", "libvorbis", "-q:a", "10"), "ogg"),
 )
@@ -50,12 +51,89 @@ def zip_payload_bytes(raw):
                for i in range(0,len(raw),1048576)) + len(encoder.flush())
 
 
+# Current runtime audio.c uses these unpacked stereo PCM assets. These are
+# playback contracts after the asset cook, not original Unity AudioClip flags.
+SCORES = ("menu", "standard", "neurax", "necroa", "simian", "vampire", "xenolith", "cure")
+CUES = ("menu", "evolve", "devolve", "dna", "infect", "cure", "start",
+        "dna_spawn", "infect_spawn", "cure_spawn")
+REQUIRED_AUDIO = {name+"_music.pcm" for name in SCORES} | {name+".pcm" for name in CUES}
+RATE = 48000
+BANDS = (0, 125, 250, 500, 1000, 2000, 4000, 8000, 16000, 24000)
+
+
+def staged_audio_inventory(media):
+    paths = sorted(media.glob("*.pcm"))
+    present = {p.name for p in paths}
+    rows = []
+    for path in paths:
+        n = path.stat().st_size
+        if not path.is_file() or path.is_symlink() or not 0 < n <= MAX_PCM_BYTES or n % 4:
+            raise ValueError(f"{path.name}: invalid staged stereo PCM file")
+        frames = n//4
+        cue = path.name in {name+".pcm" for name in CUES}
+        score = path.name in {name+"_music.pcm" for name in SCORES}
+        rows.append({"name": path.name, "sample_format": "s16le", "channels": 2, "sample_rate": RATE,
+                     "frames": frames, "bytes": n, "duration_seconds": round(frames/RATE, 6),
+                     "load": "read_worker" if score else "preloaded" if cue else "not mapped",
+                     "bus": "music" if score else "effect" if cue else None,
+                     "loop_frames": [0, frames] if score else None,
+                     "edge_ramp_frames": 64 if cue or score else None})
+    return {"scope": "staged runtime playback contracts, not raw Unity metadata",
+            "expected_entries": len(REQUIRED_AUDIO), "missing": sorted(REQUIRED_AUDIO-present),
+            "unmapped": sorted(present-REQUIRED_AUDIO), "entries": rows}
+
+
+def db_change(a, b):
+    # A null explicitly denotes zero energy in one side; RMS and exactness
+    # remain separately available. Avoid fictitious dB values for silence.
+    return round(float(10*np.log10(b/a)), 4) if a > 0 and b > 0 else None
+
+
+def spectral_stereo(source, decoded):
+    """Bounded magnitude-band and L/R image diagnostics (not listening scores)."""
+    window = 2048
+    taper = np.hanning(window)
+    freqs = np.fft.rfftfreq(window, 1/RATE)
+    ranges = [np.searchsorted(freqs, edge) for edge in BANDS]
+    ranges[-1] = len(freqs)
+    energy = np.zeros((2, len(BANDS)-1), dtype=np.float64)
+    stereo = np.zeros((2, 4), dtype=np.float64)
+    level = np.zeros(2, dtype=np.float64)
+    # Whole clips contribute to stereo energy. For FFT, use each complete
+    # non-overlapping window; zero-pad exactly one tail window if needed.
+    for start in range(0, len(source), 64*window):
+        for index, seq in enumerate((source, decoded)):
+            sample = seq[start:start+64*window].astype(np.float64)
+            level[index] += np.sum(sample*sample)
+            if sample.shape[1] == 2:
+                left,right = sample.T
+                stereo[index] += (np.sum(left*left), np.sum(right*right), np.sum((left+right)**2), np.sum((left-right)**2))
+            pad = (-len(sample)) % window
+            if pad:
+                sample = np.pad(sample, ((0,pad),(0,0)))
+            spectrum = np.fft.rfft(sample.reshape(-1,window,seq.shape[1])*taper[None,:,None],axis=1)
+            power = np.sum(spectrum.real**2+spectrum.imag**2,axis=(0,2))
+            energy[index] += [power[lo:hi].sum() for lo,hi in zip(ranges,ranges[1:])]
+    src, dst = energy
+    result = {"rms_delta_db": db_change(*level),
+              "spectrum_band_delta_db": [db_change(a,b) for a,b in zip(src,dst)],
+              "spectrum_band_edges_hz": list(BANDS)}
+    if source.shape[1] == 2:
+        bal = [db_change(l,r) for l,r,_,_ in stereo]
+        width = [db_change(m,s) for _,_,m,s in stereo]
+        result.update(stereo_balance_db=bal, stereo_side_to_mid_db=width,
+                      stereo_balance_change_db=round(bal[1]-bal[0],4) if None not in bal else None,
+                      stereo_width_change_db=round(width[1]-width[0],4) if None not in width else None)
+    return result
+
+
 def score_audio(source, decoded, *, strict=False):
     if source.ndim != 2 or not len(source) or source.shape[1] not in (1, 2):
         raise ValueError("expected nonempty mono/stereo PCM")
     if source.shape != decoded.shape:
         return {"passes": False, "failures": ["sample count or channel count differs"],
-                "source_frames": len(source), "decoded_frames": len(decoded)}
+                "source_frames": len(source), "decoded_frames": len(decoded),
+                "frame_delta": len(decoded)-len(source)}
     channels = source.shape[1]
     src_power = np.zeros(channels, dtype=np.float64)
     err_power = np.zeros(channels, dtype=np.float64)
@@ -143,6 +221,15 @@ def audio_report(path, ffmpeg):
                     len(raw)+4096)
                 _, dst = read_pcm(decoded, 2)
                 candidate.update(score_audio(src,dst,strict=(name=="flac" or not path.stem.endswith("_music"))))
+                if name=="ima-adpcm" and 0 < len(dst)-len(src) < 1017:
+                    # 1,024-byte stereo IMA WAV blocks carry 1,017 frames.
+                    # Compare the intended signal separately, but never let
+                    # this diagnostic remove the primary duration rejection.
+                    candidate["trimmed_diagnostic"] = score_audio(src,dst[:len(src)],strict=False)
+                    candidate["trimmed_diagnostic"].update(spectral_stereo(src,dst[:len(src)]))
+                elif src.shape==dst.shape:
+                    candidate.update(spectral_stereo(src,dst))
+
             except (OSError, ValueError, subprocess.SubprocessError) as exc:
                 candidate.update({"passes": False, "failures": [f"bounded codec round trip failed ({type(exc).__name__})"]})
     options = [(len(raw),"pcm16")]
@@ -188,6 +275,9 @@ def main():
     audio_mode.add_argument("--skip-audio", action="store_true")
     audio_mode.add_argument("--all-audio", action="store_true",
                             help="compare every staged PCM instead of the six representative assets")
+    parser.add_argument("--audio-only", action="store_true", help="skip the texture scoring pass")
+    parser.add_argument("--require-complete-audio", action="store_true",
+                        help="fail if any expected runtime score or cue is absent")
     args = parser.parse_args()
     stage = args.stage.resolve()
     try:
@@ -197,9 +287,18 @@ def main():
         inputs=sorted(media.glob("*.pcm")) if args.all_audio else [media/name for name in AUDIO]
         if args.all_audio and not inputs:
             raise ValueError("no staged PCM found")
-        report = {"schema": 1, "scope": "offline experiments only; runtime and original assets unchanged",
+        inventory = staged_audio_inventory(media)
+        if args.require_complete_audio and inventory["missing"]:
+            raise ValueError("missing staged audio: " + ", ".join(inventory["missing"]))
+        encoders = "" if args.skip_audio else subprocess.check_output(
+            [args.ffmpeg, "-hide_banner", "-encoders"], text=True, timeout=5)
+        capabilities = {codec: any(line.split()[1:2]==[codec] for line in encoders.splitlines())
+                        for codec in ("flac","libvorbis","adpcm_ima_wav","atrac9")} if encoders else {}
+        report = {"schema": 2, "scope": "offline experiments only; runtime and original assets unchanged",
                   "ffmpeg": version,"audio_limits": AUDIO_LIMITS,
-                  "textures": [texture_report(stage/name,size,usage,wrap) for name,size,usage,wrap in TEXTURES],
+                  "audio_inventory": inventory, "ffmpeg_encoders": capabilities,
+                  "atrac9": "not tested: no validated encode/decode recipe on this host",
+                  "textures": [] if args.audio_only else [texture_report(stage/name,size,usage,wrap) for name,size,usage,wrap in TEXTURES],
                   "audio": [] if args.skip_audio else [audio_report(path,args.ffmpeg) for path in inputs]}
         print(json.dumps(report,indent=2,sort_keys=True,allow_nan=False))
     except (OSError,ValueError,subprocess.SubprocessError) as exc:
