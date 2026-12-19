@@ -600,33 +600,70 @@ void cc_overlay(const uint32_t *pixels){
 #include "ui_layer.inc"
 void cc_choose_texture(int id,int revision){texture_id=id;texture_revision=revision;}
 
+// A hint can be stale after eviction or a hash collision. The actual texture
+// ID is always verified before use, so LRU and upload/draw order stay exact.
+#ifndef CC_NGUI_TEXTURE_MIB
+#ifdef CC_DESKTOP
+#define CC_NGUI_TEXTURE_MIB 13
+#else
+#define CC_NGUI_TEXTURE_MIB 8
+#endif
+#endif
+#if CC_NGUI_TEXTURE_MIB < 8 || CC_NGUI_TEXTURE_MIB > 16
+#error CC_NGUI_TEXTURE_MIB must be between 8 and 16
+#endif
+static unsigned widget_budget=CC_NGUI_TEXTURE_MIB<<20;
+static unsigned char widget_hint[1024];
+_Static_assert(sizeof(cache)/sizeof(cache[0])<256,"NGUI texture hints use one-byte slot indices");
+static int widget_hint_disabled;
+
+static inline void bind_cached_widget(struct cached_texture *slot,const unsigned char *pixels,int w,int h){
+    glBindTexture(GL_TEXTURE_2D,slot->name);
+    if(slot->revision!=texture_revision){
+        cc_profile_upload((unsigned)(4*w*h));
+        cc_profile_ngui_texture_upload((unsigned)(4*w*h),cache_bytes);
+        glTexSubImage2D(GL_TEXTURE_2D,0,0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+        slot->revision=texture_revision;
+    }
+    slot->used=clock_tick;
+}
+
 static void bind_widget(const unsigned char *pixels,int w,int h){
     cc_profile_widget(4u*w*h);
-    const unsigned budget=8u<<20,bytes=4u*w*h;
-    if(!texture_id || bytes>budget){
+    const unsigned bytes=4u*w*h;
+    if(!texture_id || bytes>widget_budget){
+        cc_profile_ngui_texture_upload(bytes,cache_bytes);
         upload(widget,w,h,pixels,GL_CLAMP_TO_EDGE);
         return;
     }
+    const unsigned hint=((uint32_t)texture_id*2654435761u)>>22;
+    unsigned checks=0;
     struct cached_texture *empty=NULL;
     ++clock_tick;
+    if(!widget_hint_disabled && widget_hint[hint]){
+        struct cached_texture *slot=&cache[widget_hint[hint]-1];
+        ++checks;
+        if(slot->id==texture_id){
+            cc_profile_ngui_texture(checks,1);
+            bind_cached_widget(slot,pixels,w,h);
+            return;
+        }
+    }
     for(;;){
         struct cached_texture *oldest=NULL;
         for(unsigned i=0;i<sizeof(cache)/sizeof(cache[0]);i++){
             struct cached_texture *slot=cache+i;
+            ++checks;
             if(slot->id==texture_id){
-                if(slot->revision!=texture_revision){
-                    glBindTexture(GL_TEXTURE_2D,slot->name);
-                    cc_profile_upload(bytes);
-                    glTexSubImage2D(GL_TEXTURE_2D,0,0,0,w,h,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
-                    slot->revision=texture_revision;
-                } else glBindTexture(GL_TEXTURE_2D,slot->name);
-                slot->used=clock_tick;
+                if(!widget_hint_disabled)widget_hint[hint]=i+1;
+                cc_profile_ngui_texture(checks,0);
+                bind_cached_widget(slot,pixels,w,h);
                 return;
             }
             if(!slot->id){empty=slot;continue;}
             if(!oldest || slot->used<oldest->used)oldest=slot;
         }
-        if(empty && cache_bytes+bytes<=budget)break;
+        if(empty && cache_bytes+bytes<=widget_budget)break;
         glDeleteTextures(1,&oldest->name);
         cache_bytes-=oldest->bytes;
         memset(oldest,0,sizeof(*oldest));
@@ -634,7 +671,10 @@ static void bind_widget(const unsigned char *pixels,int w,int h){
     }
     empty->id=texture_id;empty->revision=texture_revision;
     empty->used=clock_tick;empty->bytes=bytes;cache_bytes+=bytes;
+    if(!widget_hint_disabled)widget_hint[hint]=(unsigned)(empty-cache)+1;
+    cc_profile_ngui_texture(checks,0);
     glGenTextures(1,&empty->name);
+    cc_profile_ngui_texture_upload(bytes,cache_bytes);
     upload(empty->name,w,h,pixels,GL_CLAMP_TO_EDGE);
 }
 #include "ngui_geometry.inc"
@@ -644,6 +684,14 @@ void cc_widgets(const unsigned char *pixels,int w,int h,const float *xyuv,const 
     if(!checked_geometry_mode){
         checked_geometry_mode=1;
         if(getenv("CC_DIRECT_NGUI_GEOMETRY"))ngui_geometry_disabled=1;
+        if(getenv("CC_LINEAR_NGUI_TEXTURE_LOOKUP"))widget_hint_disabled=1;
+        const char *mib=getenv("CC_NGUI_TEXTURE_MIB");
+        if(mib){
+            if(mib[0]=='8' && !mib[1])widget_budget=8u<<20;
+            else if(mib[0]=='9' && !mib[1])widget_budget=9u<<20;
+            else if(mib[0]=='1' && mib[1]>='0' && mib[1]<='6' && !mib[2])
+                widget_budget=(unsigned)(10+mib[1]-'0')<<20;
+        }
     }
 #endif
     bind_widget(pixels,w,h);

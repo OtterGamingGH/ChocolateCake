@@ -1,6 +1,7 @@
 #include "cc_paths.h"
 #include "platform.h"
 #include "graphics.h"
+#include "profile.h"
 #include "audio.h"
 #include <SDL2/SDL.h>
 #include <GL/gl.h>
@@ -291,6 +292,7 @@ int main(int argc,char **argv){
     if(pad)SDL_GameControllerClose(pad);
     SDL_GL_DeleteContext(ctx);SDL_DestroyWindow(window);SDL_Quit();
     if(probe){
+        cc_profile_ngui_report();
         if(trace){printf("Trace captures=%d result=%d\n",captures,rc);return rc||!prefab||(!profile_no_captures && captures<2);}
         printf("Save day %d / restore day %d\n",saved,restored);
         printf("Probe prefab=%d campaign=%d frames=%d audio_blocks=%u result=%d\n",prefab,started,cc_frame,queued,rc);

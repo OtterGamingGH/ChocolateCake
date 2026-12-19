@@ -1,0 +1,62 @@
+# NGUI cache performance comparison
+
+The cache still uploads the exact same RGBA pixels and draws in the same
+geometry, blending, and painter order. A checked 1 KiB texture-ID hint
+avoids a repeated linear scan on warm hits. A collision or stale entry
+falls back to the original search; hints do not change which texture is
+oldest, when pixels need updating, or how the CPU/GPU blends a widget.
+
+Linux defaults to 13 MiB of retained NGUI texture pixels. This is the
+smallest tested whole-MiB budget that eliminates the observed Settings
+thrashing: the real scene can need three 4 MiB atlas pages at once, plus
+three 256 KiB fonts and other widgets. The old 8 MiB limit repeatedly
+discarded pages. The Vita default remains 8 MiB. To experiment on Vita,
+request `CC_NGUI_TEXTURE_MIB=13` for the Mono build or
+`-DCC_NGUI_TEXTURE_MIB=13` for the AOT CMake build. The range is bounded to
+8–16 MiB. The Linux diagnostic switches are `CC_NGUI_TEXTURE_MIB=8` and
+`CC_LINEAR_NGUI_TEXTURE_LOOKUP=1`; setting both replays the old policy.
+The peak counter tracks cached RGBA payload only, not total process or
+GPU memory, guards, or resources pending driver reclamation.
+
+## Reproduce
+
+Use the current repository's Linux renderer built with `CC_PROFILE=1`,
+an already prepared matching data pack, and either or both launchable
+backends:
+
+```sh
+python3 tests/ngui_texture_cache/compare.py /player-directory /fresh-mono-output --backend mono
+python3 tests/ngui_texture_cache/compare.py /player-directory /fresh-aot-output --backend aot
+```
+
+The runner uses `run.sh --mono` or `run.sh --aot` explicitly. It alternates
+old/new order, stores isolated probe profiles, asserts byte-identical actual
+Settings framebuffer captures in the first pair, and excludes screenshot
+work from later Settings timings. It also executes Classic save/reload.
+The six Classic setup images are compared exactly; live gameplay frames
+vary across repeat runs of the *same* cache policy, so the script reports
+those comparisons rather than requiring identical simulation pixels.
+
+## Measured Linux result
+
+On the exact original-asset pack used by both Linux backends, Settings
+rendered 88/88 byte-identical frames in each A/B. Across the complete
+Settings route both Mono and dn2cpp AOT showed the same counts:
+
+| NGUI native counter | Old (8 MiB / linear) | New (13 MiB / hints) |
+| --- | ---: | ---: |
+| Cache slots checked | 205,371 | 12,198 |
+| Texture uploads | 552 | 59 |
+| Upload bytes | 1,118,265,392 | 17,784,880 |
+| Peak cached RGBA bytes | 8,388,608 | 13,588,876 |
+
+For two warmed, capture-free Settings runs per policy on this Linux host,
+median wall time was 2.288→1.432 s (Mono) and 2.598→1.268 s (AOT). These are
+route timings, including boot, not frames per second. Classic also reached
+save/reload on both backends and used about 68–69 MB of NGUI upload bytes,
+rather than about 298 MB. Its capture includes a live campaign and its
+timing improvement was smaller and more variable.
+
+The affected ARM objects compiled at both cache limits with the pinned
+VitaSDK. Opt-in higher Vita cache capacity still needs memory high-water
+and performance checks on a physical Vita. No hardware FPS claim.

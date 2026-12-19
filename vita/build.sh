@@ -55,6 +55,10 @@ python3 "$here/../tools/trophy_pack.py" "$stage"
 version=$(python3 "$here/../tools/vita_package.py" "$stage" "$build")
 flags=(-DCC_PACK_VERSION=\"$version\" -I"$stage/vita-compact" -DCC_RADICAL -DCC_REQUIRE_CAPUNLOCKER="${CC_REQUIRE_CAPUNLOCKER:-1}" -I"$build" -O2 -fno-short-enums -ffunction-sections -fdata-sections -I"$inc" -I"$common" -I"$stage")
 if [[ ${CC_PROFILE:-0} == 1 ]]; then flags+=(-DCC_PROFILE); fi
+if [[ -n ${CC_NGUI_TEXTURE_MIB:-} ]]; then
+  [[ $CC_NGUI_TEXTURE_MIB =~ ^([89]|1[0-6])$ ]] || { echo "CC_NGUI_TEXTURE_MIB must be 8–16" >&2; exit 1; }
+  flags+=(-DCC_NGUI_TEXTURE_MIB="$CC_NGUI_TEXTURE_MIB")
+fi
 if [[ -n "$open_launch" ]]; then
   flags+=(-DCC_OPEN_LAUNCH_SHADER -I"$open_launch")
   if [[ ${CC_OPEN_NV12:-0} == 1 ]]; then flags+=(-DCC_OPEN_NV12_SHADER); fi

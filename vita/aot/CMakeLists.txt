@@ -67,6 +67,11 @@ target_link_options(cake-aot-vita PRIVATE ${RADICAL_DN2CPP_LINK_OPTIONS}
     "-Wl,--wrap=_Z22dn2cpp_pinvoke_resolvePKcS0_S0_ii")
 # Use the same frame/phase counters as the Mono Vita build, with native GC
 # counters. Keep instrumentation out of the default gameplay package.
+set(CC_NGUI_TEXTURE_MIB "8" CACHE STRING "NGUI texture cache budget in MiB (8-16)")
+if(NOT CC_NGUI_TEXTURE_MIB MATCHES "^([89]|1[0-6])$")
+    message(FATAL_ERROR "CC_NGUI_TEXTURE_MIB must be 8–16")
+endif()
+target_compile_definitions(cake-aot-vita PRIVATE CC_NGUI_TEXTURE_MIB=${CC_NGUI_TEXTURE_MIB})
 option(CC_PROFILE "Log diagnostic frame, render and audio counters" OFF)
 if(CC_PROFILE)
     target_compile_definitions(cake-aot-vita PRIVATE CC_PROFILE=1)

@@ -10,6 +10,9 @@ void cc_profile_upload(unsigned);
 void cc_profile_vertex_bytes(unsigned);
 void cc_profile_ngui_geometry(unsigned,unsigned);
 void cc_profile_ngui_upload(void);
+void cc_profile_ngui_texture(unsigned checks,unsigned hint_hits);
+void cc_profile_ngui_texture_upload(unsigned bytes,unsigned resident);
+void cc_profile_ngui_report(void);
 void cc_profile_widget(unsigned);
 void cc_profile_draw(void);
 void cc_profile_glyph(void);
@@ -23,6 +26,9 @@ void cc_profile_audio(unsigned bytes,unsigned missed,unsigned mix_us);
 #define cc_profile_vertex_bytes(n) ((void)0)
 #define cc_profile_ngui_geometry(v,n) ((void)0)
 #define cc_profile_ngui_upload() ((void)0)
+#define cc_profile_ngui_texture(c,h) ((void)0)
+#define cc_profile_ngui_texture_upload(b,r) ((void)0)
+#define cc_profile_ngui_report() ((void)0)
 #define cc_profile_widget(n) ((void)0)
 #define cc_profile_draw() ((void)0)
 #define cc_profile_glyph() ((void)0)
