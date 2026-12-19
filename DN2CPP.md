@@ -110,7 +110,9 @@ On Vita, also apply [Unix CoreLib mount paths](tools/patches/dn2cpp-vita-unix-pa
 before compiling `vita/aot`. The app-scoped build definition is intentionally
 off for other Radical Vita targets. The runtime keeps slash-prefixed mount
 paths intact for managed Unix code and converts them only when doing native
-Vita I/O.
+Vita I/O. Vita AOT configuration checks that the selected checkout actually
+contains this patch; the build flag alone is insufficient and otherwise a
+successfully linked launcher can fail to open game content at startup.
 
 The shared SafeHandle path retains each managed handle through the native call,
 then releases it on success or failure. It does not fake Steam responses or

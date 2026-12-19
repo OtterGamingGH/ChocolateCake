@@ -34,7 +34,10 @@ add_compile_definitions(GC_NO_DLOPEN=1)
 include("${DN2CPP_VITA_CMAKE}" REQUIRED)
 # ChocolateCake transpiles Unix CoreLib, unlike the default Vita runtime
 # configuration. Preserve its separators until the native file boundary.
-set_property(SOURCE "${DN2CPP_ROOT}/runtime/core/intrinsics/dn2cpp_system_io.cpp"
+set(system_io_source "${DN2CPP_ROOT}/runtime/core/intrinsics/dn2cpp_system_io.cpp")
+include("${CMAKE_CURRENT_LIST_DIR}/check_unix_paths.cmake")
+cc_require_vita_unix_paths("${system_io_source}")
+set_property(SOURCE "${system_io_source}"
     APPEND PROPERTY COMPILE_DEFINITIONS CC_DN2CPP_VITA_UNIX_PATHS=1)
 radical_dn2cpp_generated(cake_generated "${GENERATED}")
 set(common "$ENV{VITASDK}/share/gcc-arm-vita-eabi/samples/common")
