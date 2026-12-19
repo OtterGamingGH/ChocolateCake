@@ -29,6 +29,9 @@ sed -n '/^This software is available under 2 licenses/,/^\*\//p' "$here/vendor/s
 cp -r "$tc/mono/lib" "$tc/mono/etc" "$stage/"
 open_launch=
 open_launch_lib=()
+if [[ ${CC_OPEN_NV12:-0} == 1 && -z ${CC_OPEN_LAUNCH_INPUTS:-} ]]; then
+    echo "CC_OPEN_NV12 needs prepared CC_OPEN_LAUNCH_INPUTS." >&2; exit 1
+fi
 if [[ -n ${CC_OPEN_LAUNCH_INPUTS:-} ]]; then
   open_launch=$(realpath "$CC_OPEN_LAUNCH_INPUTS")
   if [[ ! -s "$open_launch/libcc-open-vsc.a" || ! -s "$open_launch/open_launch_spv.inc" ||
@@ -47,6 +50,7 @@ flags=(-DCC_PACK_VERSION=\"$version\" -I"$stage/vita-compact" -DCC_RADICAL -DCC_
 if [[ ${CC_PROFILE:-0} == 1 ]]; then flags+=(-DCC_PROFILE); fi
 if [[ -n "$open_launch" ]]; then
   flags+=(-DCC_OPEN_LAUNCH_SHADER -I"$open_launch")
+  if [[ ${CC_OPEN_NV12:-0} == 1 ]]; then flags+=(-DCC_OPEN_NV12_SHADER); fi
   arm-vita-eabi-gcc "${flags[@]}" -c "$here/open_launch_draw.c" -o open_launch_draw.o
   arm-vita-eabi-g++ -std=gnu++17 "${flags[@]}" -c "$here/open_launch_cache.cpp" -o open_launch_cache.o
 fi

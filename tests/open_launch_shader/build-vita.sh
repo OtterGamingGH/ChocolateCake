@@ -26,11 +26,19 @@ else
 fi
 if [[ $id == CCOPN0003 ]]; then
     :
-elif [[ ${CC_OPEN_RGBA_TEST:-0} == 1 ]]; then
+elif [[ ${CC_OPEN_RGBA_TEST:-0} == 1 || ${CC_OPEN_NV12_TEST:-0} == 1 ]]; then
     id=CCOPN0002
     title='ChocolateCake Open RGBA Fixture'
-    arm-vita-eabi-gcc "${flags[@]}" -c "$here/rgba_vita.c" -o "$out/main.o"
-    arm-vita-eabi-gcc "${flags[@]}" -DCC_OPEN_LAUNCH_SHADER \
+    route=rgba_vita.c
+    video_flags=()
+    if [[ ${CC_OPEN_NV12_TEST:-0} == 1 ]]; then
+        id=CCOPN0004
+        title='ChocolateCake Open NV12 Fixture'
+        route=nv12_vita.c
+        video_flags=(-DCC_OPEN_NV12_SHADER)
+    fi
+    arm-vita-eabi-gcc "${flags[@]}" -c "$here/$route" -o "$out/main.o"
+    arm-vita-eabi-gcc "${flags[@]}" -DCC_OPEN_LAUNCH_SHADER "${video_flags[@]}" \
         '-DCC_MEDIA="ux0:data/cc-open-launch-fixture"' \
         '-DCC_OPEN_RGBA_CACHE="ux0:data/cc-open-launch-fixture/cache"' \
         -c "$repo/vita/graphics.c" -o "$out/graphics.o"

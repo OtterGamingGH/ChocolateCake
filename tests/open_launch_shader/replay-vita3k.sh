@@ -13,6 +13,9 @@ expected=${CC_LAUNCH_TEST_EXPECT:-CC_OPEN_LAUNCH_CACHE_PASS}
 if [[ ${CC_OPEN_NGUI_TEST:-0} == 1 ]]; then
     id=CCOPN0003
     expected=CC_OPEN_NGUI_RUNTIME_PASS
+elif [[ ${CC_OPEN_NV12_TEST:-0} == 1 ]]; then
+    id=CCOPN0004
+    expected=CC_OPEN_NV12_RUNTIME_PASS
 elif [[ ${CC_OPEN_RGBA_TEST:-0} == 1 ]]; then
     id=CCOPN0002
     expected=CC_OPEN_RGBA_ROUTES_PASS
@@ -35,7 +38,7 @@ invoke(){
     cp "$dir/run.log" "$base/$label.log"
     cat "$base/$label.log"
     grep -xq "$expected" "$base/$label.log"
-    if [[ $id == CCOPN0002 ]]; then
+    if [[ $id == CCOPN0002 || $id == CCOPN0004 ]]; then
         grep -xq 'Open launch shader: GXM program ready' "$base/$label.log"
     fi
     grep -Fq 'The app exited with code 0' "$base/$label-emulator.log"
@@ -43,6 +46,9 @@ invoke(){
 }
 if [[ $id == CCOPN0003 ]]; then
     invoke tint
+    exit 0
+elif [[ $id == CCOPN0004 ]]; then
+    invoke nv12
     exit 0
 fi
 invoke cold

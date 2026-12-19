@@ -1,11 +1,13 @@
-# ChocolateCake open RGBA shader and first-boot cache
+# ChocolateCake open screen-texture shader and first-boot cache
 
-This opt-in path covers **unlit, unblended full-screen RGBA**: the launch
-picture, title backdrop, cached menu backdrop, and direct RGBA background.
-It preserves the existing 960×544 orthographic position/UV mapping and
-reuses one cached matrix/UV and pass-through sampler pair. NV12 intro
-video, blended NGUI widgets, world rendering, and fixed-function warmup
-still use the existing paths. This does not replace the game’s required
+This opt-in path covers **unlit, unblended full-screen textures**: the
+launch picture, title backdrop, cached menu backdrop, and direct RGBA
+background. The separately opt-in NV12 path also tests intro video.
+Both preserve the existing 960×544 orthographic
+position/UV mapping and reuses one cached matrix/UV and pass-through sampler
+pair. NV12 still uses the platform texture format and its BT.601 conversion;
+the shader does not decode or convert the video's planes. Blended NGUI widgets,
+world rendering, and fixed-function warmup still use the existing paths. This does not replace the game’s required
 vitaGL runtime compiler or translate Unity/DXBC shaders.
 
 When enabled, a cache miss runs `vsc_compile_spirv` from open-shacccg
@@ -37,6 +39,9 @@ bash tests/open_launch_shader/replay-vita3k.sh /path/to/Vita3K-AppDir /new/vita-
 
 CC_OPEN_RGBA_TEST=1 bash tests/open_launch_shader/build-vita.sh /path/to/pinned/toolchain /new/open-inputs /new/rgba-fixture
 CC_OPEN_RGBA_TEST=1 bash tests/open_launch_shader/replay-vita3k.sh /path/to/Vita3K-AppDir /new/rgba-fixture/draw.vpk /new/rgba-replay
+
+CC_OPEN_NV12_TEST=1 bash tests/open_launch_shader/build-vita.sh /path/to/pinned/toolchain /new/open-inputs /new/nv12-fixture
+CC_OPEN_NV12_TEST=1 bash tests/open_launch_shader/replay-vita3k.sh /path/to/Vita3K-AppDir /new/nv12-fixture/draw.vpk /new/nv12-replay
 ```
 
 The Linux run compares every pixel (960×544 RGBA) of a synthetic four-color
@@ -53,8 +58,19 @@ synthetic surfaces in a disposable profile. Vita3K completed all four,
 with zero GL error and zero app exit on cold, warm, and one-stage repair
 runs. It checks draw dispatch, not Vita3K pixel readback or a full-game boot.
 
+The NV12 fixture uploads a synthetic two-plane BT.601 image through the
+same vitaGL API as the intro, then calls the real `cc_video_quad()` and
+`cc_swap()` entry points. Vita3K initialized the open pair, dispatched the
+draw with no GL error and exited normally. This verifies the texture
+format/binding and draw path: no pixel readback, cutscene playback, audio,
+or physical-Vita test is claimed. Without an available open pair, the
+video retains the previous fixed-function fallback.
+
 The real port can be built with `CC_OPEN_LAUNCH_INPUTS=/new/open-inputs` for
-private experiments. Default builds do not enable the change. The fallback
+private experiments. To also try NV12, add `CC_OPEN_NV12=1` to the Mono build
+environment or `-DCC_OPEN_NV12=ON` to the AOT CMake options. The standard
+intro path is unchanged unless explicitly enabled. Default builds do not
+enable either change. The fallback
 still draws via existing fixed function if the optional program won't
 initialize. The real port's exact matched data, runtime compiler,
 and all other platform prerequisites remain required even with this flag.
