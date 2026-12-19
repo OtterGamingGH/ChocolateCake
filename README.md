@@ -25,13 +25,14 @@ This is a request to preserve proper project history and recognition; it does no
 New to the project? Read these in order:
 
 1. [Beginner developer guide](DEVELOPER-GUIDE.md) — what the project does and where the code lives.
-2. [Version and engine baselines](BASELINES.md) — the PC game, Unity versions and the Vita-specific approach.
-3. [Build and contributor guide](AGENTS.md) — required tools, environment variables and build commands.
-4. [Code quality standards](CODE-QUALITY.md) — formatting, spacing, comments, logging colors and rules for human and AI contributors.
-5. [Repository audit](CODE-AUDIT.md) — findings, risks, review scope and completion criteria.
-6. [Licensing and attribution](LICENSING.md) — current license scope, third-party notices and what must be confirmed before adding a root license.
-7. [Debugging guide](DEBUGGING.md) — searchable tags, log levels and how to report a problem.
-8. [Physical Vita test checklist](HARDWARE.md) — checks that an emulator cannot replace.
+2. [Version history and compatibility timeline](VERSION-HISTORY.md) — Unity's historical Vita support, Plague Inc: Evolved releases, and ChocolateCake milestones.
+3. [Version and engine baselines](BASELINES.md) — concise reference for the PC game, Unity versions and Vita-specific approach.
+4. [Build and contributor guide](AGENTS.md) — required tools, environment variables and build commands.
+5. [Code quality standards](CODE-QUALITY.md) — formatting, spacing, comments, logging colors and rules for human and AI contributors.
+6. [Repository audit](CODE-AUDIT.md) — findings, risks, review scope and completion criteria.
+7. [Licensing and attribution](LICENSING.md) — current license scope, third-party notices and what must be confirmed before adding a root license.
+8. [Debugging guide](DEBUGGING.md) — searchable tags, log levels and how to report a problem.
+9. [Physical Vita test checklist](HARDWARE.md) — checks that an emulator cannot replace.
 
 ## What ChocolateCake does
 
