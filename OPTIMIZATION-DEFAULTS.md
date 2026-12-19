@@ -26,3 +26,15 @@ is inherently faster under all workloads. Do not enable the dependency's
 texture speedhack to force in-place writes on textures the GPU may
 still be sampling. Measure first upload, repeated revisions and
 allocation failure separately before switching ordinary RGBA revisions.
+
+## Rejected geometry-cache expansion
+
+A separate experiment kept the same draw order and tried retaining larger
+byte-identical batches and aging out stale VBOs. It matched 275/275 captured
+Linux menu frames, plus the full settled Vita3K Clouds, Guide, and Official
+Scenarios captures in a matched emulator replay. The warmed Vita3K
+Scenarios route sent 866,560 → 272,640 client geometry bytes, but the
+alternating Linux AOT render stress did not show a repeatable CPU gain.
+The combined policy won only two of five pairs in each of Graphics, Cure,
+and Scenarios. Those timing runs overlapped a cross-build, so do not treat
+small shifts as precise slowdowns. Keep the existing default geometry cache.

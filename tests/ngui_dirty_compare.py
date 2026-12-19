@@ -60,7 +60,8 @@ def execute(package, work, route, captures, dirty_only, lossless_la):
     for key in ('CC_AOT_PLAYER','CC_LINEAR_NGUI_TEXTURE_LOOKUP','CC_DIRECT_UI',
                 'CC_DIRECT_NGUI_GEOMETRY','CC_PROFILE_NO_CAPTURES','CC_TRACE_WAIT','CC_NGUI_DIRTY_ONLY'):
         env.pop(key,None)
-    env['CC_NGUI_DIRTY_ONLY']='1' if dirty_only else '0'
+    if dirty_only is not None:
+        env['CC_NGUI_DIRTY_ONLY']='1' if dirty_only else '0'
     if lossless_la is not None:
         env['CC_NGUI_LOSSLESS_LA']='1' if lossless_la else '0'
     if not captures:
@@ -118,7 +119,7 @@ def main():
             order = tuple(packages) if repeat%2==0 else tuple(reversed(packages))
             for name in order:
                 frames,stats = execute(packages[name],output/f'{route}-{repeat}-{name}',route,
-                                       repeat==0,args.toggle and name=='candidate',
+                                       repeat==0,(name=='candidate') if args.toggle else None,
                                        (name=='candidate') if args.lossless_la else None)
                 print(json.dumps(dict(route=route,run=repeat,policy=name,**stats)),flush=True)
                 if repeat==0:
