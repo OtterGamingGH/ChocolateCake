@@ -361,11 +361,16 @@ namespace ChocolateCake {
             h.Screen.SetStartDate(new DateTime(game.World.startDate));
             Platform.Status("NGUI HUD connected prefab="+id+" class="+h.Controller.GetType().Name);
         }
-        static void RequestHud(Instance group){
-            foreach(var p in group.Fonts){
-                var label=p.Key;
-                if(label.gameObject.activeInHierarchy)p.Value.Request(label.text??"");
-            }
+        readonly List<Instance> pendingHudFonts=new List<Instance>();
+        void RequestHud(Instance group){if(!pendingHudFonts.Contains(group))pendingHudFonts.Add(group);}
+        void PrepareHudFonts(){
+            // The first HUD pass starts while GameHud is hidden. Original
+            // UILabel setters can also process text before new glyphs exist.
+            // Prepare it only after activation and invalidate that pre-layout.
+            foreach(var group in pendingHudFonts)
+                foreach(var label in group.Fonts.Keys)
+                    if(label.gameObject.activeInHierarchy)group.Refresh(label);
+            pendingHudFonts.Clear();
         }
         static void HideFeedback(HudView h){
             HideIds(h.Dna,12771,12772,31357,32681,32783,34520);

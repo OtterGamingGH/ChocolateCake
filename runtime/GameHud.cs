@@ -172,6 +172,7 @@ namespace ChocolateCake {
             if(mapRoot!=null)mapRoot.SetActive(showMap);
             root.SetActive(true);
             scene.TickUi();
+            PrepareHudFonts();
             renderer.Draw();
             if(submit){if(showMap)PresentTicker();Platform.PresentNgui();}
         }
