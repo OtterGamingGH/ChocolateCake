@@ -1,0 +1,131 @@
+--- a/runtime/core/intrinsics/dn2cpp_system_io.cpp
++++ b/runtime/core/intrinsics/dn2cpp_system_io.cpp
+@@ -92,7 +92,7 @@
+ // the Windows policy too, with its device root ("ux0:", "app0:/") in the place of
+ // a drive. Linux, macOS and wasm keep the POSIX policy: they run the Unix CoreLib,
+ // where '\' is an ordinary file-name character.
+-#if defined(_WIN32) || defined(__vita__)
++#if defined(_WIN32) || (defined(__vita__) && !defined(CC_DN2CPP_VITA_UNIX_PATHS))
+ #define DN2CPP_WINDOWS_PATH_SYNTAX 1
+ #else
+ #define DN2CPP_WINDOWS_PATH_SYNTAX 0
+@@ -463,7 +463,7 @@
+     dn2cpp_path_check_resolvable(p);
+     // Lexical normalization preserves managed code units; only the OS cwd is decoded.
+     std::u16string combined;
+-#if defined(__vita__)
++#if defined(__vita__) && !defined(CC_DN2CPP_VITA_UNIX_PATHS)
+     int32_t devLen = dn2cpp_vita_device_prefix_len(p->chars, p->length);
+     if (devLen > 0 || p->chars[0] == u'/' || p->chars[0] == u'\\')
+     {
+@@ -567,6 +567,22 @@
+     return s;
+ }
+
++#if defined(__vita__) && defined(CC_DN2CPP_VITA_UNIX_PATHS)
++extern "C" const char* cc_aot_vita_native_path(const char* path);
++#endif
++static std::string dn2cpp_fs_path_to_utf8(Dn2CppString* path, const char* paramName)
++{
++    std::string s = dn2cpp_path_to_utf8(path, paramName);
++#if defined(__vita__) && defined(CC_DN2CPP_VITA_UNIX_PATHS)
++    // Keep /ux0: visible to Unix CoreLib; drop the synthetic slash only before
++    // issuing OS calls. Do not reinterpret backslash in ordinary Unix names.
++    const char* original = s.c_str();
++    const char* device = cc_aot_vita_native_path(original);
++    if (device != original) s.erase(0, static_cast<size_t>(device - original));
++#endif
++    return s;
++}
++
+ // The path of a member that opens the file: ArgumentException.ThrowIfNullOrEmpty's
+ // checks, then those of the Path.GetFullPath the open runs.
+ static void dn2cpp_file_open_path(Dn2CppString*& path)
+@@ -597,7 +613,7 @@
+     if (attributes & FILE_ATTRIBUTE_DEVICE) return DN2CPP_PAL_PATH_OTHER;
+     return DN2CPP_PAL_PATH_FILE;
+ #else
+-    std::string utf8 = dn2cpp_path_to_utf8(path, "path");
++    std::string utf8 = dn2cpp_fs_path_to_utf8(path, "path");
+     return dn2cpp_pal_path_kind(utf8.c_str());
+ #endif
+ }
+@@ -608,7 +624,7 @@
+     std::vector<wchar_t> wide = dn2cpp_path_to_wide(path);
+     return ::_wfopen(wide.data(), write ? L"wb" : L"rb");
+ #else
+-    std::string utf8 = dn2cpp_path_to_utf8(path, "path");
++    std::string utf8 = dn2cpp_fs_path_to_utf8(path, "path");
+     FILE* fp = std::fopen(utf8.c_str(), write ? "wb" : "rb");
+ #ifdef __EMSCRIPTEN__
+     // "wb" has already created or truncated the file, even for an empty write.
+@@ -625,7 +641,7 @@
+     std::vector<wchar_t> wide = dn2cpp_path_to_wide(path);
+     return ::_wunlink(wide.data());
+ #else
+-    std::string utf8 = dn2cpp_path_to_utf8(path, "path");
++    std::string utf8 = dn2cpp_fs_path_to_utf8(path, "path");
+     return dn2cpp_pal_unlink(utf8.c_str());
+ #endif
+ }
+@@ -661,7 +677,7 @@
+     DWORD attributes = ::GetFileAttributesW(parent.data());
+     return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+ #else
+-    std::string normalized = dn2cpp_path_to_utf8(full, "path");
++    std::string normalized = dn2cpp_fs_path_to_utf8(full, "path");
+     size_t separator = normalized.find_last_of('/');
+     std::string parent = normalized.substr(0, separator + 1);
+     return dn2cpp_pal_path_kind(parent.c_str()) == DN2CPP_PAL_PATH_DIR;
+@@ -735,7 +751,7 @@
+ static void dn2cpp_file_read_all(Dn2CppString* path, std::string& out)
+ {
+ #if defined(__vita__)
+-    std::string utf8 = dn2cpp_path_to_utf8(path, "path");
++    std::string utf8 = dn2cpp_fs_path_to_utf8(path, "path");
+     int err = dn2cpp_pal_read_file(utf8.c_str(), out);
+     if (err != 0) dn2cpp_file_throw_open_failure(err, path);
+     return;
+@@ -863,7 +879,7 @@
+                 }
+             }
+         }
+-        std::string utf8Path = dn2cpp_path_to_utf8(path, "path");
++        std::string utf8Path = dn2cpp_fs_path_to_utf8(path, "path");
+         int err = dn2cpp_pal_write_file(utf8Path.c_str(), utf8.data(), utf8.size());
+         if (err != 0) dn2cpp_file_throw_open_failure(err, path);
+         return;
+@@ -890,7 +906,7 @@
+     if (bytes == nullptr) dn2cpp_throw_argument_null_param("bytes");
+     dn2cpp_file_open_path(path);
+ #if defined(__vita__)
+-    std::string utf8Path = dn2cpp_path_to_utf8(path, "path");
++    std::string utf8Path = dn2cpp_fs_path_to_utf8(path, "path");
+     int err = dn2cpp_pal_write_file(utf8Path.c_str(), bytes->data, static_cast<size_t>(bytes->length));
+     if (err != 0) dn2cpp_file_throw_open_failure(err, path);
+     return;
+@@ -918,6 +934,15 @@
+     // the same failure as two different types.
+     if (dn2cpp_pal_getcwd(cwd.data(), cwd.size()) == nullptr)
+         dn2cpp_throw_getcwd_failure();
++#if defined(__vita__) && defined(CC_DN2CPP_VITA_UNIX_PATHS)
++    if (cwd[0] != '/')
++    {
++        const size_t n = std::strlen(cwd.data()) + 1;
++        if (n >= cwd.size()) { errno = ERANGE; dn2cpp_throw_getcwd_failure(); }
++        std::memmove(cwd.data() + 1, cwd.data(), n);
++        cwd[0] = '/';
++    }
++#endif
+     return dn2cpp_string_from_utf8(cwd.data(), static_cast<int32_t>(std::strlen(cwd.data())));
+ }
+
+@@ -994,7 +1019,7 @@
+         dn2cpp_throw_current_directory_failure(GetLastError(), value);
+ #else
+     // The name ends at an embedded NUL, as the string .NET marshals to chdir does.
+-    std::string p = dn2cpp_path_to_utf8(value, "value");
++    std::string p = dn2cpp_fs_path_to_utf8(value, "value");
+     if (dn2cpp_pal_chdir(p.c_str()) != 0)
+     {
+         int err = errno;

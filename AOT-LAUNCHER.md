@@ -72,10 +72,13 @@ callbacks still need actual boot and gameplay tests.
 The full ARM startup-test VPK uses the original `CHOC00001` launcher ID, so
 installing it replaces that bubble. The AOT executable uses a separate
 `ux0:data/ChocolateCake/AOT` save/settings directory while using the original
-matched `ux0:data/Evolved` assets. Vita3K ran the full VPK and accepted the data,
-then stopped at the missing `libshacccg.suprx` screen before graphics or managed
-gameplay. A separate native fixture passed file/errno, known-answer digest,
-and system RNG-call checks. Neither result certifies a playable Vita game.
+matched `ux0:data/Evolved` assets. Vita3K verified the matched data. With an
+authorized independently installed runtime compiler and the scoped Unix
+mount-path fix, the native AOT package reached the actual game title and
+loaded its original NGUI prefab. The module remains separate and is not
+part of the source or package. A separate native fixture passed file/errno,
+known-answer digest, and system RNG-call checks. Vita3K campaign play and
+physical Vita remain unverified.
 
 An opt-in launch-picture compiler and persistent cache is available to either
 runtime. Use `-DCC_OPEN_LAUNCH_INPUTS=/path/to/open-inputs` for the AOT CMake
@@ -117,6 +120,6 @@ Xenolith probe registered two impacts and two evolutions. Of the 35 Linux
 routes, 32 passed; save/load, overwrite, and the saved-quit route did not.
 The first observed save blocker was an unretained country property
 accessor. The newer staging pass roots the properties that the original
-save serializer reads and writes; emission now includes the missing getter.
-A linked save/reload retest is still required. Physical Vita gameplay
-remains unverified.
+save serializer reads and writes. The linked Linux native AOT build passed
+Classic day 9 and Xenolith day 3 save/reload with the original format and
+no Mono fallback. The full route retest is separate.

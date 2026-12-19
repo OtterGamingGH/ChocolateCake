@@ -56,6 +56,9 @@ template<class Read> int32_t read_into(void* dst,int32_t count,Read read) {
 }
 extern "C" {
 
+// Used also by the Unix-CoreLib System.IO intrinsics at their native boundary.
+const char* cc_aot_vita_native_path(const char* path) { return vita_path(path); }
+
 #define DN2CPP_PAL_ENONSTANDARD 0x1FFFF
 
 int32_t SystemNative_ConvertErrorPlatformToPal(int32_t platformErrno)

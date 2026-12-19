@@ -32,6 +32,10 @@ endif()
 include_directories(BEFORE "${CAKE_SOURCE}/tests/dn2cpp_vita_fixture")
 add_compile_definitions(GC_NO_DLOPEN=1)
 include("${DN2CPP_VITA_CMAKE}" REQUIRED)
+# ChocolateCake transpiles Unix CoreLib, unlike the default Vita runtime
+# configuration. Preserve its separators until the native file boundary.
+set_property(SOURCE "${DN2CPP_ROOT}/runtime/core/intrinsics/dn2cpp_system_io.cpp"
+    APPEND PROPERTY COMPILE_DEFINITIONS CC_DN2CPP_VITA_UNIX_PATHS=1)
 radical_dn2cpp_generated(cake_generated "${GENERATED}")
 set(common "$ENV{VITASDK}/share/gcc-arm-vita-eabi/samples/common")
 file(STRINGS "${GENERATED}/generated.h" declaration REGEX "^int32_t Player_Main_m[0-9]+\\(" LIMIT_COUNT 1)
