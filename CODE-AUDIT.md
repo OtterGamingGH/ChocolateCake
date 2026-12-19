@@ -117,7 +117,7 @@ The logger exposes test hooks for device writes, writer startup failure, conditi
 ### AUD-009 — The runtime scene reader needs bounded-input validation
 
 **Priority:** Medium  
-**Files:** `runtime/Scene.cs` (constructor, especially the CCS1 record loop), `tools/scene.py`
+**Files:** `runtime/Scene.cs:43–54`, `tools/scene.py:30–38`
 
 The CCS1 reader checks the node count but reads name lengths and child counts directly from the file and allocates arrays from those values. It does not visibly enforce bounds for those fields, guarantee exact name reads, validate all parent/child references before use, or reject trailing bytes. The paired writer emits the expected layout but does not document explicit maximum values for these fields. No dedicated scene parser test file was found in the inspected test tree.
 
@@ -130,7 +130,7 @@ The CCS1 reader checks the node count but reads name lengths and child counts di
 ### AUD-010 — TextStore index entries are trusted without validating the binary payload bounds
 
 **Priority:** Medium  
-**Files:** `runtime/TextStore.cs`, `tools/resources.py`
+**Files:** `runtime/TextStore.cs:14–39`, `tools/resources.py:7–27`
 
 `TextStore.Load` reads `texts.tsv`, splits tab-delimited rows and parses IDs, offsets and sizes without visibly checking the expected field count, numeric ranges, file length, overlapping ranges or whether each offset-plus-size fits within `texts.bin`. `Bytes` seeks to the recorded offset and detects a short read, but the validation occurs only when the asset is requested. The generator writes offsets and sizes from extracted TextAssets but does not perform a complete output/index consistency check. No dedicated TextStore test file was found in the inspected test tree.
 
@@ -143,7 +143,7 @@ The CCS1 reader checks the node count but reads name lengths and child counts di
 ### AUD-011 — Asset extraction tools rely on assertions for some input validation
 
 **Priority:** Medium  
-**Files:** `tools/resources.py`, `tools/scene.py`
+**Files:** `tools/resources.py:7–27`, `tools/scene.py:17–18, 30–38`
 
 The resource and scene generators use Python `assert` statements to check expected Unity object types and resource classes. Assertions can be disabled when Python runs with optimization enabled, and they do not provide the same deliberate, contextual error messages as explicit validation. The resource string reader also relies on low-level `struct.unpack_from` and slicing behavior for bounds failures.
 
