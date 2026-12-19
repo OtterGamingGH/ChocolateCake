@@ -513,12 +513,41 @@ void cc_map_marks(const int16_t *markers,int count,int x,int y){
     glDisable(GL_SCISSOR_TEST);solid_end();screen_projection();
 }
 
+// Original Country Borders uses a separate alpha-blended infection
+// pass. The plain terrain and outbreak markers must not inherit its RGBA.
+static void draw_country_overlay(const uint32_t *colors){
+    int active=0;
+    for(unsigned i=2;i<batch_count;i++){
+        struct batch *b=batches+i;
+        uint32_t rgba=b->country?colors[b->country]:0;
+        if(!(rgba>>24))continue;
+        if(!active){
+            active=1;
+            glDisable(GL_TEXTURE_2D);
+            glEnable(GL_BLEND);
+            glBlendFuncSeparate(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA,GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
+            glDepthMask(GL_FALSE);
+        }
+        glColor4ub(rgba&255,(rgba>>8)&255,(rgba>>16)&255,rgba>>24);
+        glBindBuffer(GL_ARRAY_BUFFER,b->buffer);
+        glVertexPointer(3,GL_FLOAT,32,NULL);
+        cc_profile_draw();glDrawArrays(GL_TRIANGLES,0,b->count);
+    }
+    if(active){
+        glDepthMask(GL_TRUE);
+        glEnable(GL_TEXTURE_2D);
+        glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+        glColor4ub(255,255,255,255);
+    }
+}
+
 static void draw_terrain(const uint32_t *colors,int selected,int sea,const float *camera){
 #ifdef CC_OPEN_TERRAIN_SHADER
     int open_land=!sea && batch_count>2 && batches[2].land.count && cc_open_land_begin(camera);
 #else
     (void)camera;
 #endif
+    const int overlay=(colors[0]>>24)==CC_COUNTRY_OVERLAY_TAG;
     glEnable(GL_SCISSOR_TEST);
     glScissor(0,0,960,544);
     glDisable(GL_BLEND);
@@ -538,7 +567,7 @@ static void draw_terrain(const uint32_t *colors,int selected,int sea,const float
             glEnable(GL_BLEND);glColor4ub(255,255,255,51);
         } else {
             if(b->country)glDisable(GL_BLEND);else glEnable(GL_BLEND);
-            tint=cc_land_tint(b->country,colors[b->country],selected,xeno);
+            tint=cc_land_tint(b->country,overlay?0xff585238u:colors[b->country],selected,xeno);
             glColor4ub(tint&255,(tint>>8)&255,(tint>>16)&255,255);
         }
         glBindTexture(GL_TEXTURE_2D,i==1 && ocean_tex?ocean_tex:materials[b->texture]);
@@ -561,7 +590,10 @@ static void draw_terrain(const uint32_t *colors,int selected,int sea,const float
             glMatrixMode(GL_TEXTURE);glPopMatrix();glMatrixMode(GL_MODELVIEW);
         }
     }
-    if(!sea){glDisableClientState(GL_NORMAL_ARRAY);glDisable(GL_LIGHTING);glDisable(GL_LIGHT0);glDisable(GL_COLOR_MATERIAL);}
+    if(!sea){
+        glDisableClientState(GL_NORMAL_ARRAY);glDisable(GL_LIGHTING);glDisable(GL_LIGHT0);glDisable(GL_COLOR_MATERIAL);
+        if(overlay)draw_country_overlay(colors);
+    }
     glBindBuffer(GL_ARRAY_BUFFER,0);
     glDisable(GL_SCISSOR_TEST);
     glEnable(GL_BLEND);

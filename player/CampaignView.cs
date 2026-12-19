@@ -475,14 +475,30 @@ sealed partial class CampaignView : IDisposable {
 
     int BuildMap() {
         var disease=session.Disease;
-        colors[0]=disease.isXenolithType?0xfe000000u|(uint)(255*Mathf.Clamp01(session.SeaTint)):0xff34271c;
+        bool overlay=!disease.isXenolithType && !disease.isCure;
+        colors[0]=disease.isXenolithType?0xfe000000u|(uint)(255*Mathf.Clamp01(session.SeaTint)):
+            overlay?MapInfectionOverlay.Mode:0xff34271c;
+        var palette=MapInfectionOverlay.Palette.Standard;
+        if(overlay)switch(disease.diseaseType){
+        case Disease.EDiseaseType.NEURAX:
+            palette=disease.scenario=="cuddlebug"?MapInfectionOverlay.Palette.Cuddlebug:MapInfectionOverlay.Palette.Neurax;break;
+        case Disease.EDiseaseType.NECROA:palette=MapInfectionOverlay.Palette.Necroa;break;
+        case Disease.EDiseaseType.SIMIAN_FLU:palette=MapInfectionOverlay.Palette.Simian;break;
+        case Disease.EDiseaseType.VAMPIRE:palette=MapInfectionOverlay.Palette.Shadow;break;
+        }
         for(int i=1;i<countries.Length;i++) {
             var local=disease.GetLocalDisease(countries[i]);
-            float amount=(float)(local.infectedPopulation/(double)Math.Max(1,countries[i].originalPopulation));
-            double highlight=!CGameManager.game.CanSeeDots(disease,countries[i]) || amount<=0?0:Math.Min(1,0.22+0.78*Math.Pow(amount,0.22));
+            double highlight;
             if(disease.isXenolithType){
                 float terrain=Mathf.Clamp01(countries[i].crystalTerrain);
                 highlight=terrain>0?.23+.77*Math.Sqrt(terrain):0;
+            }else if(disease.isCure){
+                // Cure uses a different original material and overlay path.
+                float amount=(float)(local.infectedPopulation/(double)Math.Max(1,countries[i].originalPopulation));
+                highlight=!CGameManager.game.CanSeeDots(disease,countries[i]) || amount<=0?0:Math.Min(1,0.22+0.78*Math.Pow(amount,0.22));
+            }else{
+                colors[i]=MapInfectionOverlay.Pack(palette,local.infectedPercent,local.zombiePercent,local.deadPercent);
+                continue;
             }
             uint red=(uint)(56+135*highlight),green=(uint)(82-29*highlight),blue=(uint)(88-36*highlight);
             colors[i]=0xff000000 | red | green<<8 | blue<<16;

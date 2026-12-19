@@ -143,12 +143,27 @@ void cc_campaign(const unsigned char *ids,const uint32_t *colors,const int16_t *
         cc_map_marks(markers,count,cursor_x,cursor_y);
         return;
     }
+    const int overlay=(colors[0]>>24)==CC_COUNTRY_OVERLAY_TAG;
+    uint32_t flat[256];
+    if(overlay){
+        flat[0]=0xff34271cu;
+        for(unsigned id=1;id<256;id++){
+            const uint32_t src=colors[id], base=0xff585238u;
+            const unsigned a=src>>24;
+            uint32_t value=0xff000000u;
+            for(unsigned shift=0;shift<24;shift+=8){
+                unsigned fg=(src>>shift)&255, bg=(base>>shift)&255;
+                value|=((fg*a+bg*(255-a)+127)/255)<<shift;
+            }
+            flat[id]=value;
+        }
+    }
     memset(menu_frame,0,sizeof(menu_frame));
     for(int y=0;y<365;y++){
         for(int x=0;x<920;x++){
             int k=y*920+x,id=ids[k];
             int border=id && ((x>0 && ids[k-1]!=id) || (y>0 && ids[k-920]!=id));
-            uint32_t color=colors[id];
+            uint32_t color=overlay?flat[id]:colors[id];
             if(border)color=id==selected?0xffd0e48c:0xff514033;
             menu_frame[(114+y)*960+20+x]=color;
         }

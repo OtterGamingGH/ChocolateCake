@@ -20,3 +20,6 @@ void cc_overlay(const uint32_t *pixels);
 void cc_widgets(const unsigned char *pixels,int w,int h,const float *xyuv,const unsigned char *rgba,int count);
 void cc_swap(void);
 void cc_specimen(int model,int blue);
+
+// Palette entry zero tags straight RGBA overlays; it is not a land color.
+#define CC_COUNTRY_OVERLAY_TAG 0xfdu
