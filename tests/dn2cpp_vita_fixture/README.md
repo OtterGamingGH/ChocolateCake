@@ -17,3 +17,9 @@ boundary in newlib and uses Radical's existing Vita platform loader behavior
 
 The result does not verify game AOT, playable Vita3K behavior, or physical Vita
 performance.
+
+Pass `host-hooks` as a fourth argument to exercise the exact scalar
+`ChocolateCake.Platform::Buttons()` and `Stick(System.Int32)` signature strings
+through Radical's named native-call registry. It uses synthetic host return
+values, not actual pad input. Title `CCAO00003` writes `CC_AOT_HOST_HOOK_PASS`
+to `ux0:data/cc-aot-fixture/host-hook.log`. Both variants ran on Vita3K 4696.

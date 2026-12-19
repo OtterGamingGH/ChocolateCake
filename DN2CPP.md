@@ -116,3 +116,17 @@ on 44 test cases. The native Linux collection fixture passed too.
 Zero measured gaps do not imply a linked game. Dynamic reflection, native
 imports and the ChocolateCake launcher are separate runtime gates. The release
 continues to use Mono until those paths are verified.
+
+## Full C++ emission
+
+The combined compiler completed real (non-measure) generation as well: 350
+C++ translation units, with 192 unresolved reflection warnings retained. The
+generated files are not included in the repository. One generated Steam/UGC
+translation unit also passed syntax checks with Linux GCC and VitaSDK ARM GCC. Classic and Xenolith
+save/reload probes on the unchanged Mono build still pass.
+
+To begin checking the next boundary, the Vita3K AOT fixture also exercised the
+named native-call registry with the exact `Platform::Buttons()` and
+`Platform::Stick(System.Int32)` signatures using synthetic return values.
+The real launcher still needs its Mono-specific string/array and engine services
+adapted to dn2cpp before an AOT game boot can be claimed.
