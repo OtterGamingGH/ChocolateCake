@@ -48,3 +48,19 @@ second same-headline report stayed pending on the old HUD and was
 queued immediately with the fix. In both paths, the real History
 screen opened, scrolled through offsets 0, 1, and 2, and returned to
 the map. No production timing or render-cap setting was changed.
+
+## Bubble bursts and intro diagnostics
+
+Multiple simultaneous burst requests now use the positions and UVs
+of their own quad. The old draw repeatedly submitted quad zero under
+each later tint. `python3 tests/bubble_burst_draw.py` checks distinct
+indices, positions, UVs and restored blend/color state. A Linux Mesa
+test also checked the different tint at each location. An isolated
+single real bubble did not reproduce a full-screen flash; that
+separate physical symptom remains unverified.
+
+The matching RC2 intro file decoded its 2,309 video frames and AAC
+stream on Linux. A fresh Vita3K profile failed AVPlayer module startup
+before opening the same file. The Vita launcher now reports exactly
+which media/decoder stage runs or fails. Missing AVPlayer is not
+silently treated as a successful movie and is not solved by this change.

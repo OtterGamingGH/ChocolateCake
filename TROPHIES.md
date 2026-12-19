@@ -44,3 +44,13 @@ python3 tests/trophy_pixels.py ChocolateCake-01.22.vpk ChocolateCake-01.22-data.
 python3 tests/trophies.py ChocolateCake-01.22.vpk stage ChocolateCake-01.22-Linux-x86_64
 bash tests/victory_awards.sh stage ChocolateCake-01.22-Linux-x86_64
 ```
+
+### Upgrading from a Mono build
+
+The AOT build keeps a separate campaign profile under
+`ux0:data/ChocolateCake/AOT`. At startup it can import eligible legacy
+local `.award` markers from `ux0:data/Evolved/trophies` if they are
+missing in the AOT profile. It does not import saves, settings, scenario
+records, or legacy platinum. Local eligibility and normal native trophy
+queue rules still apply. The Linux restart/import test verifies local
+award visibility and persistence, not a physical Vita notification.

@@ -40,6 +40,29 @@ class AwardTests {
         Check(Trophies.Earned(A.A_Fully_Evolved),"missing platinum at restart");
         Console.WriteLine("Passed local platinum");
     }
+    static void CheckLegacyImport(){
+        string current=Path.Combine(root,"aot"),legacy=Path.Combine(root,"mono");
+        string activeAwards=Directory.CreateDirectory(Path.Combine(current,"trophies")).FullName;
+        string legacyAwards=Directory.CreateDirectory(Path.Combine(legacy,"trophies")).FullName;
+        File.WriteAllText(Path.Combine(activeAwards,"27.award"),"keep current");
+        File.WriteAllText(Path.Combine(legacyAwards,"27.award"),"keep legacy");
+        foreach(string name in new[]{"006.award","6.award","145.award","250.award","-1.award","65542.award","xyz.award","stars-measles","lucky1.streak"})
+            File.WriteAllText(Path.Combine(legacyAwards,name),"unchanged");
+        File.WriteAllText(Path.Combine(legacy,"campaign-save.xml"),"do not migrate");
+        Trophies.Open(current,legacy);
+        Check(Trophies.Earned(A.A_EvolveYourDisease) && Trophies.Earned(A.A_CompleteBacteria),"missing imported or current award");
+        Check(Directory.GetFiles(activeAwards).Select(Path.GetFileName).OrderBy(n=>n).SequenceEqual(new[]{"27.award","6.award"}),"invalid or unrelated file imported");
+        Check(File.ReadAllText(Path.Combine(activeAwards,"27.award"))=="keep current","current marker overwritten");
+        Check(File.ReadAllText(Path.Combine(legacyAwards,"27.award"))=="keep legacy","legacy marker overwritten");
+        Check(File.ReadAllText(Path.Combine(legacyAwards,"6.award"))=="unchanged","legacy award changed");
+        Check(!File.Exists(Path.Combine(current,"campaign-save.xml")),"migrated campaign file");
+        Trophies.Open(current);
+        Check(Trophies.Earned(A.A_CompleteBacteria),"imported award did not persist independently of legacy");
+        Check(!Trophies.Earned(A.A_Fully_Evolved) && !Trophies.Earned(A.A_coopmode),"invalid award imported");
+        Trophies.Open(current,legacy);
+        Check(Directory.GetFiles(activeAwards).Length==2,"import not idempotent");
+        Console.WriteLine("Passed legacy import, eligibility, restart and isolation");
+    }
     static void Strain(Disease.ECheatType opt){
         Trophies.Open(Path.Combine(root,"strain-"+opt));
         bool shuffle=opt==Disease.ECheatType.SHUFFLE;
@@ -66,6 +89,7 @@ class AwardTests {
                 new TitleRoutes(scene,_=>{});SPPluginManager.InitialisePluginCallbacks();
                 countries=File.ReadAllLines(Path.Combine(data,"countries.txt"));
                 CheckPlatinum();
+                CheckLegacyImport();
                 Strain(Disease.ECheatType.SHUFFLE);
                 Strain(Disease.ECheatType.LUCKY_DIP);
                 Test("loss",D.BACTERIA,1,false,M.Classic,null);

@@ -5,6 +5,7 @@
 #include <psp2/avplayer.h>
 #include <psp2/audioout.h>
 #include <psp2/ctrl.h>
+#include <psp2/io/stat.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/sysmem.h>
 #include <psp2/kernel/threadmgr.h>
@@ -61,22 +62,32 @@ static void movie_error(const char *step,int code){
     snprintf(msg,sizeof(msg),"Intro: %s failed 0x%08x",step,(unsigned)code);cc_status(msg);
 }
 void cc_intro(void){
+    static const char source[]=CC_MEDIA "/intro.mp4";
+    SceIoStat file;
+    int rc=sceIoGetstat(source,&file);
+    if(rc<0){movie_error("media stat",rc);return;}
+    if(!SCE_S_ISREG(file.st_mode) || file.st_size<=0){cc_status("Intro: media is not a nonempty regular file");return;}
+    char diagnostic[160];
+    snprintf(diagnostic,sizeof(diagnostic),"Intro: media %s (%llu bytes)",source,(unsigned long long)file.st_size);
+    cc_status(diagnostic);
     int loaded=sceSysmoduleIsLoaded(SCE_SYSMODULE_AVPLAYER)==SCE_SYSMODULE_LOADED;
-    int rc=loaded?0:sceSysmoduleLoadModule(SCE_SYSMODULE_AVPLAYER);
+    rc=loaded?0:sceSysmoduleLoadModule(SCE_SYSMODULE_AVPLAYER);
     if(rc<0){movie_error("AVPlayer module",rc);return;}
     SceAvPlayerInitData init={0};
     init.memoryReplacement.allocate=allocate;init.memoryReplacement.deallocate=release;
     init.memoryReplacement.allocateTexture=frame_alloc;init.memoryReplacement.deallocateTexture=frame_free;
     init.autoStart=1;init.basePriority=0xa0;init.numOutputVideoFrameBuffers=3;
     SceAvPlayerHandle player=sceAvPlayerInit(&init);
-    if(!player || player==-1){movie_error("initialization",player);goto unload;}
-    rc=sceAvPlayerAddSource(player,CC_MEDIA "/intro.mp4");
+    if(player<0){movie_error("initialization",player);goto unload;}
+    rc=sceAvPlayerAddSource(player,source);
     if(rc<0){movie_error("open",rc);goto close;}
+    GLuint texture=0;glGenTextures(1,&texture);
+    if(!texture){cc_status("Intro: video texture unavailable");sceAvPlayerStop(player);goto close;}
+    glBindTexture(GL_TEXTURE_2D,texture);
     struct movie_sound sound={player,0},*ctx=&sound;
     SceUID th=sceKernelCreateThread("CakeIntroAudio",movie_audio,112,0x10000,0,0,NULL);
     if(th>=0 && sceKernelStartThread(th,sizeof(ctx),&ctx)<0){sceKernelDeleteThread(th);th=-1;}
     if(th<0)cc_status("Intro: silent playback");
-    GLuint texture=0;glGenTextures(1,&texture);glBindTexture(GL_TEXTURE_2D,texture);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
@@ -91,7 +102,7 @@ void cc_intro(void){
     cc_status("Intro: playing " CC_MEDIA "/intro.mp4");
     for(;;){
         uint64_t now=sceKernelGetProcessTimeWide();
-        if(now-last>5000000 || now-start>110000000){cc_status("Intro: decoder timeout");break;}
+        if(now-last>5000000 || now-start>110000000){cc_status(seen?"Intro: decoder stalled":"Intro: no video frame before deadline");break;}
         sceCtrlPeekBufferPositive(0,&pad,1);
         if(pad.buttons&~old&buttons){skip=1;break;}
         old=pad.buttons;
@@ -100,10 +111,16 @@ void cc_intro(void){
         if(sceAvPlayerGetVideoData(player,&frame)){
             unsigned w=frame.details.video.width,h=frame.details.video.height;
             if(!frame.pData || !w || !h || w>960 || h>544 || ((w|h)&1)){
-                cc_status("Intro: unsupported frame");break;
+                snprintf(diagnostic,sizeof(diagnostic),"Intro: unsupported frame %ux%u data=%d",w,h,frame.pData!=NULL);
+                cc_status(diagnostic);break;
             }
             glCompressedTexImage2D(GL_TEXTURE_2D,0,VGL_YUV420P_NV12_BT601,w,h,0,w*h*3/2,frame.pData);
+            if(!vglGetTexDataPointer(GL_TEXTURE_2D)){cc_status("Intro: NV12 video texture unbacked");break;}
             cc_video_quad();cc_swap();
+            if(!seen){
+                snprintf(diagnostic,sizeof(diagnostic),"Intro: first video frame submitted %ux%u",w,h);
+                cc_status(diagnostic);
+            }
             last=now;seen++;
         }else if(seen && !sceAvPlayerIsActive(player))break;
         else sceKernelDelayThread(1000);

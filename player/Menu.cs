@@ -46,7 +46,8 @@ sealed partial class Menu : IDisposable {
         clouds=!File.Exists(Path.Combine(root,"clouds-off.cfg"));
         master=ReadVolume("master");music=ReadVolume("music");effects=ReadVolume("effects");
         autoPause=File.Exists(Path.Combine(root,"auto-pause.cfg"));large=File.Exists(Path.Combine(root,"large-text.cfg"));
-        Trophies.Open(root);
+        // Keep AOT campaign data separate, but carry over earned local records.
+        Trophies.Open(root,root=="/ux0:data/ChocolateCake/AOT"?"/ux0:data/Evolved":null);
         CheckStandard(root);
         ngui=new NguiMenu(scene,uiPath,content);
         hud=ngui.CreateGameHud(Path.GetDirectoryName(uiPath));

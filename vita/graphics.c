@@ -405,16 +405,15 @@ static void load_spread(void){
 // continue after the sphere has disappeared, until DeathCallback at 1.983s.
 static void draw_spread(const int16_t *markers,int count,float *v){
     if(!spread_sheet)return;
-    int changed=0;
+    int first=0;
     for(int i=0;i<count;i++){
         int id=markers[3*i+2]-1024-202*32;
         if(id<0 || id>=56*32 || id%32>=29)continue;
-        if(!changed){
+        if(!first){
             glBindTexture(GL_TEXTURE_2D,spread_sheet);
             glBlendFunc(GL_ONE,GL_ONE_MINUS_SRC_ALPHA);
             glVertexPointer(2,GL_FLOAT,16,v);
             glTexCoordPointer(2,GL_FLOAT,16,v+2);
-            changed=1;
         }
         int frame=id/32;
         const unsigned char *tint=burst_colors[id%32];
@@ -427,10 +426,12 @@ static void draw_spread(const int16_t *markers,int count,float *v){
             v[j*4+3]=((frame/8)*128+0.5f+127*bottom)/1024.f;
         }
         glColor4ub(tint[0],tint[1],tint[2],255);
-        cc_profile_draw();glDrawArrays(GL_QUADS,0,4);
-        v+=16;
+        // The client pointers are anchored at the first quad. Dispatch
+        // each later burst from its own positions and UVs.
+        cc_profile_draw();glDrawArrays(GL_QUADS,first,4);
+        first+=4;v+=16;
     }
-    if(changed){
+    if(first){
         glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
         glColor4ub(255,255,255,255);
     }

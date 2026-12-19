@@ -38,18 +38,37 @@ namespace ChocolateCake {
         public static string Notice {get;private set;}
         public static float Until {get;private set;}
         public static bool Earned(EAchievement id){return earned.Contains(id);}
-        public static void Open(string root){
+        public static void Open(string root){Open(root,null);}
+        public static void Open(string root,string legacyRoot){
             directory=Path.Combine(root,"trophies");
             Directory.CreateDirectory(directory);
             earned.Clear();official=new string[0];
-            foreach(string path in Directory.GetFiles(directory,"*.award")){
-                int value;
-                if(int.TryParse(Path.GetFileNameWithoutExtension(path),out value) && value!=(int)platinum &&
-                   Enum.IsDefined(typeof(EAchievement),(EAchievement)value) && (EAchievement)value!=EAchievement.None &&
-                   Included((EAchievement)value) && earned.Add((EAchievement)value))
-                    QueueNative(value);
+            LoadAwards(directory,false);
+            if(!string.IsNullOrEmpty(legacyRoot)){
+                string legacy=Path.Combine(legacyRoot,"trophies");
+                if(Directory.Exists(legacy)){
+                    try {
+                        int count=LoadAwards(legacy,true);
+                        if(count>0)Platform.Status("Imported "+count+" local achievements from the previous profile");
+                    }catch(IOException ex){Platform.Status("Legacy achievements could not be read: "+ex.Message);}
+                    catch(UnauthorizedAccessException ex){Platform.Status("Legacy achievements could not be read: "+ex.Message);}
+                }
             }
             Complete();
+        }
+        static int LoadAwards(string source,bool import){
+            int count=0;
+            foreach(string path in Directory.GetFiles(source,"*.award")){
+                int value;
+                if(!int.TryParse(Path.GetFileNameWithoutExtension(path),out value))continue;
+                var id=(EAchievement)value;
+                if(id==platinum || !Enum.IsDefined(typeof(EAchievement),id) || !Included(id) || earned.Contains(id))continue;
+                if(import && !Persist(id))continue;
+                earned.Add(id);
+                QueueNative(value);
+                count++;
+            }
+            return count;
         }
         [Bind(typeof(CGameManager),"AwardAchievement")]
         public static bool Award(EAchievement? value){
@@ -59,11 +78,16 @@ namespace ChocolateCake {
             Complete();
             return true;
         }
-        static bool Store(EAchievement id){
+        static bool Persist(EAchievement id){
             try {
                 string path=Path.Combine(directory,((int)id)+".award");
                 if(!File.Exists(path))using(File.Create(path)){}
+                return true;
             }catch(IOException ex){Platform.Status("Trophy write failed: "+ex.Message);return false;}
+            catch(UnauthorizedAccessException ex){Platform.Status("Trophy write failed: "+ex.Message);return false;}
+        }
+        static bool Store(EAchievement id){
+            if(!Persist(id))return false;
             earned.Add(id);
             if(id!=platinum)QueueNative((int)id);
             Notice=CGameManager.GetAchievementTitle(id);
