@@ -127,6 +127,19 @@ Current rules cover the evidence directory except its hash manifest, VPK/ELF/log
 
 **Recommended approach:** document the external build-directory requirement prominently and add narrowly scoped ignore rules only after checking the actual build output paths. Avoid broad patterns that could hide legitimate source or test fixtures.
 
+### AUD-009 — The runtime scene reader needs a bounded-input review
+
+**Priority:** Medium  
+**Files:** `runtime/Scene.cs`, `tools/scene.py`
+
+The `CCS1` reader checks the node count, but the inspected constructor reads name lengths and child counts directly from the file and allocates arrays from those values. It does not visibly validate negative/oversized lengths, short reads for the name field, parent/child references, duplicate or invalid IDs beyond dictionary insertion behavior, or trailing bytes. The paired Python writer emits the expected layout but does not itself document explicit maximum sizes for these fields.
+
+**Why it matters:** malformed or truncated staged scene data could cause confusing exceptions or excessive allocation rather than a clear, bounded validation failure. The normal package manifest reduces accidental corruption risk, but a parser should still fail predictably.
+
+**Recommended approach:** document the `CCS1` binary layout and its bounds. Add a versioned parser validation pass for node count, name byte length, child count, exact reads, ID/reference consistency and end-of-file. Add synthetic malformed-file tests before changing the format or parser behavior.
+
+**Validation required:** valid scene round-trip fixtures, truncated header/name/vector/child-array tests, negative and oversized length/count tests, duplicate ID and invalid reference tests, plus a normal game-data staging test.
+
 ## 3. Areas inventoried but not yet fully reviewed
 
 The following areas require file-by-file review before the audit can be marked complete:
@@ -172,6 +185,7 @@ The audit is complete only when:
 | 2 | Agent instruction files and README navigation | Updated 16 agent instruction entry points to reference the shared quality standard; added this audit report to README navigation. No source code changed. |
 | 3 | Logger API/output, representative C/C++/C#/Python/plugin/build files, test-tree inventory, CI and license inventory | Confirmed the logging contract mismatch, representative readability hotspots, 165 test-directory files, no GitHub Actions workflow and no root license. Agent instruction cleanup is recorded. No compilation or test execution was performed. |
 | 4 | Formatting/lint configuration inventory and logger test-hook coverage | No shared formatter/linter configuration was found. Logger test hooks exist, but no dedicated logger test source or use of those hooks was found in the inspected test harness. Findings AUD-007 and AUD-008 added. |
+| 5 | Runtime scene binary reader and paired scene writer | Identified missing visible bounds checks for several untrusted binary fields; recorded AUD-009 as a hardening review target, not a demonstrated exploit. |
 
 
 ## 7. Current implementation note
