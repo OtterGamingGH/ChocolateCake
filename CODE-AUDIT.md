@@ -45,7 +45,7 @@ The native logger currently declares only `Info`, `Warn` and `Error`. Its format
 **Priority:** High  
 **Files:** `AGENTS.md`, `CLAUDE.md`, `CODEX.md`, `CONVENTIONS.md`, `CURSOR.md`, `GEMINI.md`, `OPENCODE.md`, `QWEN.md`, `.amazonq/rules/evolved.md`, `.clinerules/evolved.md`, `.continue/rules/evolved.md`, `.cursor/rules/evolved.mdc`, `.github/copilot-instructions.md`, `.junie/guidelines.md`, `.kiro/steering/evolved.md`, `.roo/rules/evolved.md`, `.windsurf/rules/evolved.md`
 
-The shared `AGENTS.md` now points to `CODE-QUALITY.md`, but the other instruction files repeat older guidance and do not all explicitly direct agents to the new standard.
+The shared `AGENTS.md` points to `CODE-QUALITY.md`. At the start of the audit, the other instruction files repeated older guidance. In Pass 2, the root-level and tool-specific agent instruction files were updated to point to the shared quality standard. This finding is now **addressed at the documentation level**, pending verification that each tool discovers its file as expected.
 
 **Why it matters:** different coding agents may receive inconsistent instructions, causing uneven formatting, comments, tests and hand-offs.
 
@@ -143,3 +143,11 @@ The audit is complete only when:
 | Pass | Scope | Result |
 | --- | --- | --- |
 | 1 | Recursive tree inventory, branch/upstream comparison, README and contributor guidance, representative native/C#/Python/build/logger files | Initial findings AUD-001 through AUD-006 recorded; audit remains in progress. |
+| 2 | Agent instruction files and README navigation | Updated 16 agent instruction entry points to reference the shared quality standard; added this audit report to README navigation. No source code changed. |
+
+
+## 7. Current implementation note
+
+The native logger is not a blank slate: `hybrid/core/log.cpp` contains a substantial asynchronous writer, emergency path and test hooks, and `hybrid/core/log.h` documents important concurrency guarantees. Preserve this work. The quality audit should improve the public logging contract and presentation without weakening the emergency-path guarantees or making crash logging depend on ANSI output.
+
+The first-pass source inspection was static and remote. No C/C++ or C# compilation, Python test suite, shell test suite, VitaSDK build, Vita3K run or physical-device test was executed during this pass. Those results remain **not run**, not passed.
