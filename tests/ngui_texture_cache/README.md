@@ -60,3 +60,23 @@ timing improvement was smaller and more variable.
 The affected ARM objects compiled at both cache limits with the pinned
 VitaSDK. Opt-in higher Vita cache capacity still needs memory high-water
 and performance checks on a physical Vita. No hardware FPS claim.
+
+## Classic Save pane regression
+
+On the isolated Vita3K Classic route, the file menu produced the expected
+dark RGBA texels on the CPU, but the stock VitaGL upload of the third
+1,024×1,024 controller atlas page returned no texture backing. Both shader
+routes then showed white panels. Saving and reopening day 9 still worked.
+A shader swap alone does not address this failure.
+
+Compare the same Classic Save screen in a Linux reference and a Vita3K
+capture, both 960×544. The check tolerates small compositing differences but
+does not mistake working text or buttons for correctly drawn pane interiors:
+
+```sh
+python3 tests/classic_save_pixels.py Screen-Save.ppm vita-save.png
+```
+
+The check passed the Linux reference and rejected both white Vita3K captures.
+It is intentionally restricted to the dark-red Classic Save theme; it is
+not an all-screen visual-parity test.
